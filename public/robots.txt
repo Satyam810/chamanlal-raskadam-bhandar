@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+# Block admin area
+Disallow: /admin/
+Disallow: /admin
+
+# Block API routes
+Disallow: /api/
+
+Sitemap: https://yourdomain.com/sitemap.xml
