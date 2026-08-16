@@ -6,7 +6,7 @@
 // Enumerations
 // ----------------------------------------------------------
 
-export type UserRole = 'owner' | 'manager' | 'staff'
+export type UserRole = 'owner' | 'manager' | 'staff' | 'customer'
 
 export type OrderStatus =
   | 'new'

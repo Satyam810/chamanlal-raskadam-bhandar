@@ -10,7 +10,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- ENUMS
 -- ============================================================
 
-CREATE TYPE user_role AS ENUM ('owner', 'manager', 'staff');
+CREATE TYPE user_role AS ENUM ('owner', 'manager', 'staff', 'customer');
 CREATE TYPE order_status AS ENUM ('new', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled');
 CREATE TYPE fulfillment_type AS ENUM ('pickup', 'delivery');
 CREATE TYPE payment_status AS ENUM ('pending', 'paid', 'refunded');
@@ -22,7 +22,7 @@ CREATE TYPE shop_status AS ENUM ('open', 'closed', 'temporarily_closed');
 
 CREATE TABLE profiles (
   id          UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  role        user_role NOT NULL DEFAULT 'staff',
+  role        user_role NOT NULL DEFAULT 'customer',
   full_name   TEXT,
   avatar_url  TEXT,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -291,7 +291,7 @@ BEGIN
   );
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 CREATE TRIGGER trg_on_auth_user_created
   AFTER INSERT ON auth.users
@@ -386,7 +386,7 @@ ALTER TABLE admin_activity_logs ENABLE ROW LEVEL SECURITY;
 CREATE OR REPLACE FUNCTION get_user_role()
 RETURNS user_role AS $$
   SELECT role FROM profiles WHERE id = auth.uid();
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+$$ LANGUAGE sql SECURITY DEFINER SET search_path = public STABLE;
 
 -- Helper function: is current user admin (owner or manager)
 CREATE OR REPLACE FUNCTION is_admin()
@@ -396,7 +396,7 @@ RETURNS BOOLEAN AS $$
     WHERE id = auth.uid()
     AND role IN ('owner', 'manager')
   );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+$$ LANGUAGE sql SECURITY DEFINER SET search_path = public STABLE;
 
 -- Helper function: is current user owner
 CREATE OR REPLACE FUNCTION is_owner()
@@ -406,7 +406,7 @@ RETURNS BOOLEAN AS $$
     WHERE id = auth.uid()
     AND role = 'owner'
   );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+$$ LANGUAGE sql SECURITY DEFINER SET search_path = public STABLE;
 
 -- Helper function: is any authenticated staff/admin
 CREATE OR REPLACE FUNCTION is_staff()
@@ -414,8 +414,9 @@ RETURNS BOOLEAN AS $$
   SELECT EXISTS (
     SELECT 1 FROM profiles
     WHERE id = auth.uid()
+    AND role IN ('owner', 'manager', 'staff')
   );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+$$ LANGUAGE sql SECURITY DEFINER SET search_path = public STABLE;
 
 -- ---- profiles ----
 -- Users can read their own profile
@@ -424,10 +425,7 @@ CREATE POLICY "profiles_select_own" ON profiles
 -- Admins can read all profiles
 CREATE POLICY "profiles_select_admin" ON profiles
   FOR SELECT USING (is_admin());
--- Users can update their own profile
-CREATE POLICY "profiles_update_own" ON profiles
-  FOR UPDATE USING (auth.uid() = id);
--- Only owners can change roles (enforce via API, not just RLS)
+-- Only owners can update roles directly (users must use a secure server API to update safe fields)
 CREATE POLICY "profiles_update_role_owner" ON profiles
   FOR UPDATE USING (is_owner());
 
