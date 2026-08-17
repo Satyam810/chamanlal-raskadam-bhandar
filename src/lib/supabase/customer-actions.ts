@@ -147,10 +147,12 @@ export async function getCustomerOrders(): Promise<Order[]> {
       `)
       .order('created_at', { ascending: false })
 
+    const userEmail = user.email.toLowerCase().trim()
+
     if (profile?.phone) {
-      query = query.or(`customer_email.eq.${user.email},customer_phone.eq.${profile.phone}`)
+      query = query.or(`customer_email.ilike.${userEmail},customer_phone.eq.${profile.phone}`)
     } else {
-      query = query.eq('customer_email', user.email)
+      query = query.ilike('customer_email', userEmail)
     }
 
     const { data, error } = await query

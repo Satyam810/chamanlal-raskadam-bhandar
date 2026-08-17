@@ -503,6 +503,52 @@ input, textarea, select {
 }
 
 /* ============================================================
+   Footer Animated Luminous Divider
+   ============================================================ */
+.footer-shimmer-divider {
+  position: relative;
+  width: 100%;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(217, 119, 6, 0.3) 15%,
+    rgba(245, 158, 11, 0.6) 50%,
+    rgba(217, 119, 6, 0.3) 85%,
+    transparent 100%
+  );
+  overflow: hidden;
+}
+
+.footer-shimmer-divider::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -50%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(251, 191, 36, 0.9),
+    rgba(255, 255, 255, 1),
+    rgba(251, 191, 36, 0.9),
+    transparent
+  );
+  filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.9));
+  animation: footer-shimmer-sweep 3.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes footer-shimmer-sweep {
+  0% {
+    left: -40%;
+  }
+  60%, 100% {
+    left: 140%;
+  }
+}
+
+/* ============================================================
    Scrollbar
    ============================================================ */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -580,24 +626,25 @@ input, textarea, select {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.625rem 1rem;
+  padding: 0.625rem 0.875rem;
   border-radius: var(--radius-md);
   font-size: 0.875rem;
   font-weight: 500;
-  color: hsl(36, 20%, 70%);
+  color: hsl(36, 30%, 88%);
   transition: all var(--transition-fast);
   cursor: pointer;
 }
 
 .admin-nav-item:hover {
-  background-color: hsl(20, 30%, 15%);
+  background-color: hsl(20, 30%, 18%);
   color: white;
 }
 
 .admin-nav-item.active {
-  background-color: var(--color-brand);
+  background: linear-gradient(135deg, var(--color-brand) 0%, hsl(28, 85%, 42%) 100%);
   color: white;
-  box-shadow: var(--shadow-sm);
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(200, 106, 20, 0.35);
 }
 
 /* ============================================================

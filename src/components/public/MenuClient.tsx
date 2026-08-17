@@ -1,8 +1,19 @@
 'use client'
 
 import React, { useState, useMemo } from 'react'
-import { Search, AlertTriangle, X } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import {
+  Search,
+  AlertTriangle,
+  X,
+  Sparkles,
+  ShieldCheck,
+  Clock,
+  MessageCircle,
+  Phone,
+  Filter,
+} from 'lucide-react'
+import { cn, getWhatsAppUrl } from '@/lib/utils'
 import { ProductCard } from '@/components/ui/ProductCard'
 import type { Product, Category, BusinessSettings } from '@/types'
 
@@ -19,7 +30,9 @@ export default function MenuClient({
 }: MenuClientProps) {
   const [activeCategory, setActiveCategory] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState('')
+  const shouldReduceMotion = useReducedMotion()
 
+  // Filter products by category and search term
   const filteredProducts = useMemo(() => {
     let products = initialProducts.filter((p) => !p.is_archived)
 
@@ -44,119 +57,187 @@ export default function MenuClient({
     return products
   }, [initialProducts, categories, activeCategory, searchQuery])
 
+  // Count items per category for badges
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      all: initialProducts.filter((p) => !p.is_archived).length,
+    }
+    categories.forEach((cat) => {
+      counts[cat.slug] = initialProducts.filter(
+        (p) =>
+          !p.is_archived &&
+          (p.category_id === cat.id || p.category?.slug === cat.slug)
+      ).length
+    })
+    return counts
+  }, [initialProducts, categories])
+
+  const whatsapp = settings.whatsapp || settings.mobile || null
+
   return (
-    <div className="page-enter">
-      {/* Shop Closed Banner */}
+    <div className="page-enter bg-cream-50/50 min-h-screen">
+      {/* ── Shop Status Alert ── */}
       {settings.shop_status !== 'open' && (
         <div
           className={cn(
-            'border-b',
+            'border-b px-4 py-3',
             settings.shop_status === 'closed'
-              ? 'bg-red-50 text-red-700 border-red-700'
-              : 'bg-orange-50 text-orange-800 border-orange-800'
+              ? 'bg-red-50 text-red-800 border-red-200'
+              : 'bg-amber-50 text-amber-900 border-amber-200'
           )}
         >
-          <div className="container-main py-3 flex items-center gap-3">
-            <AlertTriangle size={18} style={{ flexShrink: 0 }} />
-            <p style={{ fontSize: '0.9375rem', fontWeight: 500 }}>
+          <div className="container-main flex items-center gap-3">
+            <AlertTriangle size={18} className="shrink-0 text-brand" />
+            <p className="text-xs sm:text-sm font-medium">
               {settings.closure_message ??
                 (settings.shop_status === 'closed'
-                  ? 'The shop is currently closed. You can browse our sweets but orders cannot be placed right now.'
+                  ? 'The shop is currently closed for new orders. You can explore our sweets menu anytime.'
                   : 'The shop is temporarily closed. Please check back soon.')}
             </p>
           </div>
         </div>
       )}
 
-      {/* Page Header */}
-      <section className="bg-gradient-to-br from-cream-50 to-saffron-50 border-b border-border py-8 sm:py-12 md:py-14">
+      {/* ── Page Hero ── */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-cream-100/90 via-cream-50 to-cream-50/50 pt-10 sm:pt-14 pb-8 sm:pb-10 border-b border-amber-100/80">
+        {/* Subtle background ambient blur */}
+        <div
+          className="absolute top-0 right-1/4 w-80 h-80 bg-saffron-100/50 rounded-full blur-3xl pointer-events-none -z-10"
+          aria-hidden="true"
+        />
+
         <div className="container-main">
-          <div className="section-tag">Our Selection</div>
-          <h1 className="section-title" style={{ marginBottom: '0.5rem' }}>
-            Our Sweets
-          </h1>
-          <p className="section-subtitle">
-            Handcrafted daily with the finest ingredients — tradition in every bite.
-          </p>
+          <motion.div
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: 'easeOut' }}
+            className="max-w-3xl space-y-3"
+          >
+            {/* Eyebrow */}
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-saffron-100/90 border border-saffron-200 text-brand text-xs font-bold uppercase tracking-wider">
+              <Sparkles size={13} className="text-brand" />
+              <span>HANDCRAFTED DAILY · SINCE 1960</span>
+            </div>
+
+            {/* Title */}
+            <h1 className="font-display text-[clamp(1.35rem,4.8vw,3rem)] font-bold text-warm-900 leading-tight whitespace-nowrap sm:whitespace-normal">
+              Our Traditional <span className="text-brand">Sweets Menu</span>
+            </h1>
+
+            {/* Subtitle */}
+            <p className="text-warm-700 text-sm sm:text-base md:text-lg leading-relaxed max-w-2xl">
+              Prepared fresh every morning in Dalsingsarai with 100% pure milk khoya, real desi ghee, and generational recipes.
+            </p>
+
+            {/* Trust highlights */}
+            <div className="flex flex-wrap items-center gap-2 sm:gap-4 pt-2 text-xs font-semibold text-warm-600">
+              <span className="inline-flex items-center gap-1.5 bg-white/80 px-3 py-1 rounded-full border border-amber-100 shadow-2xs">
+                <ShieldCheck size={14} className="text-brand" /> Pure Ingredients
+              </span>
+              <span className="inline-flex items-center gap-1.5 bg-white/80 px-3 py-1 rounded-full border border-amber-100 shadow-2xs">
+                <Clock size={14} className="text-brand" /> Made Fresh Daily
+              </span>
+              <span className="inline-flex items-center gap-1.5 bg-white/80 px-3 py-1 rounded-full border border-amber-100 shadow-2xs">
+                <Sparkles size={14} className="text-brand" /> No Preservatives
+              </span>
+            </div>
+          </motion.div>
         </div>
       </section>
 
-      {/* Sticky Filters */}
-      <div className="sticky top-0 z-20 bg-surface border-b border-border shadow-sm">
+      {/* ── Sticky Category Filter Bar & Live Search ── */}
+      <div className="sticky top-0 z-30 py-2.5 sm:py-3 bg-cream-50/90 backdrop-blur-md border-b border-amber-200/50">
         <div className="container-main">
-          <div className="flex flex-col sm:flex-row gap-3 py-3">
-            {/* Category tabs */}
+          <div className="bg-white/95 backdrop-blur-sm rounded-2xl border border-amber-100/90 shadow-xs p-2 sm:p-2.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            {/* Category scroll tabs */}
             <div
-              className="flex gap-1.5 overflow-x-auto pb-0.5 shrink-0 touch-pan-x"
+              className="flex items-center gap-1.5 overflow-x-auto pb-0.5 md:pb-0 touch-pan-x no-scrollbar shrink-0"
               style={{ scrollbarWidth: 'none' }}
+              role="tablist"
+              aria-label="Sweet categories"
             >
               <button
-                className={cn(
-                  'btn btn-sm shrink-0 whitespace-nowrap',
-                  activeCategory === 'all' ? 'btn-primary' : 'btn-ghost'
-                )}
+                type="button"
+                role="tab"
+                aria-selected={activeCategory === 'all'}
                 onClick={() => setActiveCategory('all')}
+                className={cn(
+                  'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 flex items-center gap-1.5',
+                  activeCategory === 'all'
+                    ? 'bg-brand text-white shadow-brand shadow-xs font-bold'
+                    : 'bg-warm-100/80 text-warm-700 hover:bg-warm-200/80 hover:text-warm-900'
+                )}
               >
-                All Sweets
+                <span>All Sweets</span>
+                <span
+                  className={cn(
+                    'text-[10px] px-1.5 py-0.2 rounded-full font-bold',
+                    activeCategory === 'all'
+                      ? 'bg-white/25 text-white'
+                      : 'bg-warm-200 text-warm-700'
+                  )}
+                >
+                  {categoryCounts['all'] ?? 0}
+                </span>
               </button>
+
               {categories
                 .filter((c) => c.is_active)
                 .sort((a, b) => a.sort_order - b.sort_order)
-                .map((category) => (
-                  <button
-                    key={category.id}
-                    className={cn(
-                      'btn btn-sm shrink-0 whitespace-nowrap',
-                      activeCategory === category.slug ? 'btn-primary' : 'btn-ghost'
-                    )}
-                    onClick={() => setActiveCategory(category.slug)}
-                  >
-                    {category.name}
-                  </button>
-                ))}
+                .map((cat) => {
+                  const isActive = activeCategory === cat.slug
+                  const count = categoryCounts[cat.slug] ?? 0
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setActiveCategory(cat.slug)}
+                      className={cn(
+                        'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all shrink-0 flex items-center gap-1.5',
+                        isActive
+                          ? 'bg-brand text-white shadow-brand shadow-xs font-bold'
+                          : 'bg-warm-100/80 text-warm-700 hover:bg-warm-200/80 hover:text-warm-900'
+                      )}
+                    >
+                      <span>{cat.name}</span>
+                      {count > 0 && (
+                        <span
+                          className={cn(
+                            'text-[10px] px-1.5 py-0.2 rounded-full font-bold',
+                            isActive
+                              ? 'bg-white/25 text-white'
+                              : 'bg-warm-200 text-warm-700'
+                          )}
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
             </div>
 
-            {/* Search */}
-            <div className="relative grow min-w-[180px]">
+            {/* Live Search Box */}
+            <div className="relative grow md:max-w-xs">
               <Search
                 size={16}
-                style={{
-                  position: 'absolute',
-                  left: '0.75rem',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--color-text-muted)',
-                  pointerEvents: 'none',
-                }}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-warm-400 pointer-events-none"
               />
               <input
                 type="search"
-                className="form-input"
-                placeholder="Search sweets…"
+                className="w-full pl-9 pr-8 py-1.5 rounded-xl text-xs sm:text-sm bg-warm-50/80 border border-amber-200/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand transition-all text-warm-900 placeholder:text-warm-400"
+                placeholder="Search raskadam, ladoo, barfi..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                style={{
-                  paddingLeft: '2.25rem',
-                  paddingRight: searchQuery ? '2.25rem' : '0.875rem',
-                }}
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery('')}
-                  style={{
-                    position: 'absolute',
-                    right: '0.75rem',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--color-text-muted)',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    padding: '0.125rem',
-                  }}
-                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-warm-400 hover:text-warm-700 p-0.5"
+                  aria-label="Clear search query"
                 >
                   <X size={14} />
                 </button>
@@ -166,98 +247,146 @@ export default function MenuClient({
         </div>
       </div>
 
-      {/* Products Section */}
+      {/* ── Products Grid Section ── */}
       <section className="section-padding">
         <div className="container-main">
-          {/* Results label */}
-          <p
-            style={{
-              fontSize: '0.875rem',
-              color: 'var(--color-text-muted)',
-              marginBottom: '1.5rem',
-            }}
-          >
-            {filteredProducts.length === 0
-              ? 'No sweets found'
-              : `${filteredProducts.length} sweet${filteredProducts.length === 1 ? '' : 's'}`}
-            {searchQuery && (
-              <>
-                {' '}
-                for &ldquo;
-                <strong style={{ color: 'var(--color-text)' }}>{searchQuery}</strong>
-                &rdquo;
-              </>
-            )}
-            {activeCategory !== 'all' && (
-              <>
-                {' '}
-                in{' '}
-                <strong style={{ color: 'var(--color-text)' }}>
-                  {categories.find((c) => c.slug === activeCategory)?.name}
-                </strong>
-              </>
-            )}
-          </p>
+          {/* Result Count and Active Filters */}
+          <div className="flex items-center justify-between gap-4 mb-6">
+            <p className="text-xs sm:text-sm text-warm-600 font-medium">
+              Showing{' '}
+              <span className="font-bold text-warm-900">{filteredProducts.length}</span>{' '}
+              {filteredProducts.length === 1 ? 'sweet' : 'sweets'}
+              {searchQuery && (
+                <>
+                  {' '}
+                  matching &ldquo;
+                  <span className="text-brand font-bold">{searchQuery}</span>
+                  &rdquo;
+                </>
+              )}
+              {activeCategory !== 'all' && (
+                <>
+                  {' '}
+                  in{' '}
+                  <span className="text-brand font-bold">
+                    {categories.find((c) => c.slug === activeCategory)?.name}
+                  </span>
+                </>
+              )}
+            </p>
 
+            {(activeCategory !== 'all' || searchQuery) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveCategory('all')
+                  setSearchQuery('')
+                }}
+                className="text-xs font-bold text-brand hover:text-brand-dark transition-colors inline-flex items-center gap-1"
+              >
+                <span>Reset Filters</span>
+                <X size={12} />
+              </button>
+            )}
+          </div>
+
+          {/* Cards Grid with Staggered Entrance */}
           {filteredProducts.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
-              {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          ) : (
-            /* Empty state */
-            <div
-              className="flex flex-col items-center justify-center text-center"
-              style={{ paddingBlock: 'clamp(3rem, 8vw, 6rem)' }}
+            <motion.div
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8"
+              layout
             >
-              <div
-                style={{
-                  width: 80,
-                  height: 80,
-                  borderRadius: 'var(--radius-full)',
-                  backgroundColor: 'var(--color-cream-200)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: '1.25rem',
-                }}
-              >
-                <Search size={32} style={{ color: 'var(--color-warm-400)' }} />
+              <AnimatePresence>
+                {filteredProducts.map((product) => (
+                  <motion.div
+                    key={product.id}
+                    layout
+                    initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ duration: 0.3 }}
+                    className="h-full"
+                  >
+                    <ProductCard product={product} />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </motion.div>
+          ) : (
+            /* Empty State */
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="max-w-md mx-auto text-center py-16 sm:py-20 px-6 rounded-3xl bg-white/90 border border-amber-100 shadow-xs space-y-4"
+            >
+              <div className="w-16 h-16 rounded-2xl bg-saffron-50 border border-saffron-200 flex items-center justify-center text-brand mx-auto shadow-xs">
+                <Search size={28} />
               </div>
-              <h3
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: '1.375rem',
-                  color: 'var(--color-warm-dark)',
-                  marginBottom: '0.5rem',
-                }}
-              >
-                No sweets found
+              <h3 className="font-display text-xl font-bold text-warm-900">
+                No Sweets Found
               </h3>
-              <p
-                style={{
-                  color: 'var(--color-text-muted)',
-                  fontSize: '0.9375rem',
-                  maxWidth: '36ch',
-                  marginBottom: '1.5rem',
-                }}
-              >
+              <p className="text-xs sm:text-sm text-warm-600 leading-relaxed">
                 {searchQuery
-                  ? `We couldn't find any sweets matching "${searchQuery}". Try a different term.`
-                  : 'No sweets are available in this category yet. Check back soon!'}
+                  ? `We couldn't find any sweets matching "${searchQuery}". Please try another name or clear your search.`
+                  : 'No sweets are currently listed under this category.'}
               </p>
               <button
-                className="btn btn-secondary"
+                type="button"
+                className="btn btn-primary btn-md rounded-xl shadow-brand text-xs font-bold"
                 onClick={() => {
                   setActiveCategory('all')
                   setSearchQuery('')
                 }}
               >
-                View all sweets
+                View All Sweets
               </button>
-            </div>
+            </motion.div>
           )}
+        </div>
+      </section>
+
+      {/* ── Bulk Celebration Order Help Banner ── */}
+      <section className="bg-gradient-to-r from-[#1E120A] to-[#2B180D] text-cream-100 py-10 sm:py-12 border-t border-amber-950/60">
+        <div className="container-main">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
+            <div className="space-y-1.5 max-w-xl">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                Bulk Orders & Weddings
+              </div>
+              <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
+                Planning a Wedding or Special Celebration?
+              </h3>
+              <p className="text-xs sm:text-sm text-cream-200 leading-relaxed">
+                Custom packaging, freshly packed mithai boxes, and direct event dispatch across Dalsingsarai and Samastipur.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              {whatsapp && (
+                <a
+                  href={getWhatsAppUrl(
+                    whatsapp,
+                    'Hello! I would like to inquire about bulk sweets & celebration orders for an upcoming event.'
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-md bg-[#25D366] hover:bg-[#1EBE5D] text-white font-bold rounded-xl shadow-md text-xs sm:text-sm inline-flex items-center gap-2"
+                >
+                  <MessageCircle size={16} />
+                  <span>Inquire on WhatsApp</span>
+                </a>
+              )}
+              {settings.mobile && (
+                <a
+                  href={`tel:${settings.mobile.replace(/\s+/g, '')}`}
+                  className="btn btn-md bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold rounded-xl text-xs sm:text-sm inline-flex items-center gap-2"
+                >
+                  <Phone size={15} />
+                  <span>Call Store</span>
+                </a>
+              )}
+            </div>
+          </div>
         </div>
       </section>
     </div>

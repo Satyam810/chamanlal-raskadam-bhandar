@@ -26,26 +26,21 @@ function Logo({ onClick }: { onClick?: () => void }) {
     <Link
       href="/"
       onClick={onClick}
-      className="flex flex-col items-center leading-none"
-      aria-label="Chamanlal Raskadam Bhandar — Home"
+      className="flex flex-col items-center leading-none group transition-transform duration-200 hover:scale-[1.02]"
+      aria-label="Chamanlal Raskadam Bhandar — Since 1960"
     >
-      <span
-        className="font-display text-2xl md:text-3xl tracking-tight"
-        style={{
-          fontFamily: 'var(--font-display)',
-          color: 'var(--color-warm-dark)',
-        }}
-      >
+      <span className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-warm-900 leading-none">
         Chamanlal
       </span>
-      <span
-        className="text-[0.6875rem] font-semibold uppercase mt-0.5"
-        style={{
-          color: 'var(--color-brand)',
-          letterSpacing: '0.12em',
-        }}
-      >
-        Raskadam Bhandar
+      <div className="flex items-center gap-1.5 mt-1">
+        <span className="h-px w-2 sm:w-3 bg-brand/60" />
+        <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] text-brand leading-none">
+          RASKADAM BHANDAR
+        </span>
+        <span className="h-px w-2 sm:w-3 bg-brand/60" />
+      </div>
+      <span className="text-[9px] font-semibold tracking-widest text-warm-400 uppercase mt-0.5 leading-none">
+        SINCE 1960
       </span>
     </Link>
   )
@@ -71,26 +66,13 @@ function CartButton({ onClick }: { onClick?: () => void }) {
           ? `Shopping cart — ${displayCount} item${displayCount === 1 ? '' : 's'}`
           : 'Shopping cart — empty'
       }
-      className="btn btn-ghost btn-icon relative flex items-center justify-center"
-      style={{ color: 'var(--color-warm-700)', minWidth: '44px', minHeight: '44px' }}
+      className="relative flex items-center justify-center w-11 h-11 rounded-2xl text-warm-700 hover:text-brand hover:bg-saffron-50/90 transition-all duration-300 group"
     >
-      <ShoppingBag size={22} strokeWidth={1.75} />
+      <ShoppingBag size={21} strokeWidth={1.75} className="group-hover:scale-110 group-hover:text-brand transition-all duration-300" />
       {displayCount > 0 && (
         <span
           aria-hidden="true"
-          className="absolute flex items-center justify-center text-white font-semibold"
-          style={{
-            top: '2px',
-            right: '2px',
-            minWidth: '18px',
-            height: '18px',
-            fontSize: '0.6875rem',
-            lineHeight: 1,
-            backgroundColor: 'var(--color-brand)',
-            borderRadius: 'var(--radius-full)',
-            padding: '0 4px',
-            boxShadow: '0 0 0 2px white',
-          }}
+          className="absolute -top-0.5 -right-0.5 flex items-center justify-center text-white font-bold text-[10px] min-w-[18px] h-[18px] bg-brand rounded-full px-1 shadow-xs ring-2 ring-white"
         >
           {displayCount > 99 ? '99+' : displayCount}
         </span>
@@ -338,26 +320,24 @@ export default function Navigation() {
               href="/account"
               aria-label="My Account"
               className={cn(
-                'btn btn-ghost btn-icon hidden sm:flex items-center justify-center',
+                'relative hidden sm:flex items-center justify-center w-11 h-11 rounded-2xl text-warm-700 hover:text-brand hover:bg-saffron-50/90 transition-all duration-300 group',
                 pathname.startsWith('/account') && 'text-brand bg-saffron-50'
               )}
-              style={{ color: pathname.startsWith('/account') ? 'var(--color-brand)' : 'var(--color-warm-700)', minWidth: '44px', minHeight: '44px' }}
             >
-              <User size={20} strokeWidth={1.75} />
+              <User size={20} strokeWidth={1.75} className="group-hover:scale-110 group-hover:text-brand transition-all duration-300" />
             </Link>
 
             <CartButton />
 
             {/* Hamburger – mobile only */}
             <button
-              className="btn btn-ghost btn-icon md:hidden flex items-center justify-center"
+              className="md:hidden flex items-center justify-center w-11 h-11 rounded-2xl text-warm-700 hover:text-brand hover:bg-saffron-50/90 transition-all duration-300 group"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={drawerOpen}
               aria-controls="mobile-nav-drawer"
-              style={{ color: 'var(--color-warm-700)', minWidth: '44px', minHeight: '44px' }}
             >
-              <Menu size={24} strokeWidth={1.75} />
+              <Menu size={22} strokeWidth={1.75} className="group-hover:scale-110 group-hover:text-brand transition-all duration-300" />
             </button>
           </div>
         </div>

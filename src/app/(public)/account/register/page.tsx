@@ -33,53 +33,59 @@ function RegisterForm() {
 
     setIsLoading(true)
 
-    const { error, data } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: {
-          full_name: fullName.trim(),
-          phone: phone.trim() || undefined,
-        },
-      },
-    })
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+        }),
+      })
 
-    if (error) {
-      let friendlyMessage = 'Unable to complete registration. Please try again.'
-      const rawMsg = (error.message || '').toLowerCase()
+      const data = await res.json()
 
-      if (rawMsg.includes('rate limit') || (error as any).status === 429) {
-        friendlyMessage = 'Too many signup attempts. Please wait a while and try again.'
-      } else if (rawMsg.includes('already registered') || rawMsg.includes('already exists') || rawMsg.includes('unique constraint')) {
-        friendlyMessage = 'An account with this email already exists. Please sign in instead.'
-      } else if (rawMsg.includes('valid email')) {
-        friendlyMessage = 'Please enter a valid email address.'
-      } else if (rawMsg.includes('password') && rawMsg.includes('weak')) {
-        friendlyMessage = 'Password must be at least 6 characters.'
-      } else if (error.message) {
-        friendlyMessage = error.message
+      if (!res.ok || data.error) {
+        toast({
+          title: 'Registration Notice',
+          description: data.error || 'Registration failed. Please try again.',
+          type: 'error',
+        })
+        setIsLoading(false)
+        return
       }
 
+      // Automatically sign the user in with the verified credentials
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      })
+
+      if (signInError) {
+        toast({
+          title: 'Account Created',
+          description: 'Please sign in with your password to continue.',
+          type: 'success',
+        })
+        router.push('/account/login')
+      } else {
+        toast({
+          title: 'Welcome to Chamanlal Raskadam Bhandar',
+          description: 'Your account is ready and active.',
+          type: 'success',
+        })
+        router.push(redirect)
+        router.refresh()
+      }
+    } catch (err: any) {
       toast({
-        title: 'Registration Notice',
-        description: friendlyMessage,
+        title: 'Registration Error',
+        description: err?.message || 'Unable to complete signup right now.',
         type: 'error',
       })
       setIsLoading(false)
-    } else {
-      toast({
-        title: 'Account Created',
-        description: 'Welcome to Chamanlal Raskadam Bhandar!',
-        type: 'success',
-      })
-
-      // If user session is created immediately
-      if (data?.session) {
-        router.push(redirect)
-        router.refresh()
-      } else {
-        router.push('/account/login')
-      }
     }
   }
 

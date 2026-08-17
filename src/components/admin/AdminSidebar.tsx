@@ -8,13 +8,14 @@ import {
   Package,
   Tag,
   Users,
-  Image,
+  Image as ImageIcon,
   Building2,
   Clock,
   PowerOff,
   LogOut,
   ChevronRight,
   Store,
+  ShieldCheck,
 } from 'lucide-react'
 
 // ----------------------------------------------------------
@@ -61,7 +62,7 @@ const navSections: NavSection[] = [
   {
     section: 'Media',
     items: [
-      { label: 'Media Library', href: '/admin/media', icon: Image },
+      { label: 'Media Library', href: '/admin/media', icon: ImageIcon },
     ],
   },
   {
@@ -96,7 +97,7 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
       {/* Mobile overlay */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -104,53 +105,22 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
 
       {/* Sidebar panel */}
       <aside
-        className={`admin-sidebar${mobileOpen ? ' mobile-open' : ''}`}
+        className={`admin-sidebar bg-[#160E08] text-white border-r border-amber-950/60${
+          mobileOpen ? ' mobile-open' : ''
+        }`}
         style={{ zIndex: mobileOpen ? 50 : undefined }}
       >
-        {/* Logo */}
-        <div
-          style={{
-            padding: '1.25rem 1.25rem 1rem',
-            borderBottom: '1px solid hsl(20 30% 15%)',
-          }}
-        >
+        {/* Header / Logo */}
+        <div className="p-4 border-b border-amber-950/70">
           <div className="flex items-center gap-3">
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--color-brand)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
-              }}
-            >
-              <Store size={20} color="white" />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand to-amber-600 flex items-center justify-center text-white shrink-0 shadow-brand">
+              <Store size={20} />
             </div>
             <div>
-              <div
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: '0.95rem',
-                  fontWeight: 700,
-                  color: 'white',
-                  lineHeight: 1.2,
-                }}
-              >
+              <div className="font-display text-base font-bold text-white leading-tight">
                 Chamanlal Raskadam
               </div>
-              <div
-                style={{
-                  fontSize: '0.6875rem',
-                  color: 'hsl(36 30% 65%)',
-                  letterSpacing: '0.04em',
-                  marginTop: 2,
-                  fontWeight: 500,
-                }}
-              >
+              <div className="text-[10px] font-semibold text-amber-400/90 tracking-wider uppercase mt-0.5">
                 Management Portal
               </div>
             </div>
@@ -158,26 +128,17 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto" style={{ padding: '0.75rem 0.75rem' }}>
+        <nav className="flex-1 overflow-y-auto p-3 space-y-5" aria-label="Admin navigation">
           {navSections.map((section) => (
-            <div key={section.section} style={{ marginBottom: '1.25rem' }}>
-              {/* Section label */}
-              <div
-                style={{
-                  fontSize: '0.625rem',
-                  fontWeight: 700,
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  color: 'hsl(36 15% 42%)',
-                  padding: '0 0.25rem',
-                  marginBottom: '0.375rem',
-                }}
-              >
-                {section.section}
+            <div key={section.section} className="space-y-1">
+              {/* Section label — High Visibility Saffron/Gold Accent */}
+              <div className="text-[11px] font-bold tracking-[0.14em] uppercase text-amber-400 px-2 mb-1.5 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-brand" />
+                <span>{section.section}</span>
               </div>
 
               {/* Nav items */}
-              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
+              <ul className="space-y-1" role="list">
                 {section.items.map((item) => {
                   const active = isActive(item.href)
                   const Icon = item.icon
@@ -188,9 +149,9 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
                         className={`admin-nav-item${active ? ' active' : ''}`}
                         onClick={onClose}
                       >
-                        <Icon size={16} style={{ flexShrink: 0 }} />
-                        <span style={{ flex: 1 }}>{item.label}</span>
-                        {active && <ChevronRight size={14} style={{ opacity: 0.6 }} />}
+                        <Icon size={17} className="shrink-0" />
+                        <span className="flex-1 font-medium">{item.label}</span>
+                        {active && <ChevronRight size={14} className="opacity-80" />}
                       </Link>
                     </li>
                   )
@@ -200,54 +161,27 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
           ))}
         </nav>
 
-        {/* Account section */}
-        <div
-          style={{
-            borderTop: '1px solid hsl(20 30% 15%)',
-            padding: '0.875rem 0.875rem',
-          }}
-        >
+        {/* Account / Session section */}
+        <div className="border-t border-amber-950/70 p-3 bg-black/20">
           {/* Admin user label */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.625rem',
-              padding: '0.5rem 0.375rem',
-              marginBottom: '0.5rem',
-            }}
-          >
-            <div
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 'var(--radius-full)',
-                background: 'hsl(20 30% 20%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                color: 'hsl(36 20% 65%)',
-              }}
-            >
-              A
+          <div className="flex items-center gap-2.5 p-2 rounded-xl bg-white/5 border border-white/10 mb-2">
+            <div className="w-8 h-8 rounded-lg bg-brand/20 border border-brand/40 flex items-center justify-center text-amber-300 shrink-0 font-bold text-xs">
+              <ShieldCheck size={16} />
             </div>
-            <div>
-              <div style={{ fontSize: '0.8125rem', fontWeight: 500, color: 'hsl(36 20% 80%)' }}>
-                Admin User
+            <div className="overflow-hidden">
+              <div className="text-xs font-bold text-cream-100 truncate">
+                Admin Session
               </div>
-              <div style={{ fontSize: '0.6875rem', color: 'hsl(36 15% 42%)' }}>
-                Phase 2: real auth
+              <div className="text-[10px] text-amber-400 font-medium truncate">
+                Store Administrator
               </div>
             </div>
           </div>
 
           {/* Sign Out button */}
           <button
-            className="admin-nav-item"
-            style={{ width: '100%', background: 'none', border: 'none' }}
+            type="button"
+            className="admin-nav-item w-full bg-transparent hover:bg-red-500/10 hover:text-red-300 text-warm-300 transition-colors border-0"
             onClick={async () => {
               const { createClient } = await import('@/lib/supabase/client')
               const supabase = createClient()
@@ -255,8 +189,8 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
               window.location.href = '/admin/login'
             }}
           >
-            <LogOut size={16} style={{ flexShrink: 0 }} />
-            <span>Sign Out</span>
+            <LogOut size={16} className="shrink-0" />
+            <span className="font-medium">Sign Out</span>
           </button>
         </div>
       </aside>
