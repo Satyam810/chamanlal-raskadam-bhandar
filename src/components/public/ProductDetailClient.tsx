@@ -108,49 +108,55 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
             <div className="divider mb-8" />
 
             {product.is_available ? (
-              <div className="flex flex-col sm:flex-row gap-4 mb-8">
-                {/* Quantity Selector */}
-                <div className="flex items-center border-2 border-border-strong rounded-md bg-white h-12 w-full sm:w-auto">
+              product.price !== null ? (
+                <div className="flex flex-col sm:flex-row gap-4 mb-8">
+                  {/* Quantity Selector */}
+                  <div className="flex items-center border-2 border-border-strong rounded-md bg-white h-12 w-full sm:w-auto">
+                    <button
+                      type="button"
+                      className="px-4 text-warm-500 hover:text-brand transition-colors h-full flex items-center justify-center"
+                      onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                      aria-label="Decrease quantity"
+                    >
+                      <Minus size={18} />
+                    </button>
+                    <span className="w-12 text-center font-medium text-warm-900 select-none">
+                      {quantity}
+                    </span>
+                    <button
+                      type="button"
+                      className="px-4 text-warm-500 hover:text-brand transition-colors h-full flex items-center justify-center"
+                      onClick={() => setQuantity(quantity + 1)}
+                      aria-label="Increase quantity"
+                    >
+                      <Plus size={18} />
+                    </button>
+                  </div>
+
                   <button
                     type="button"
-                    className="px-4 text-warm-500 hover:text-brand transition-colors h-full flex items-center justify-center"
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    aria-label="Decrease quantity"
+                    className="btn btn-primary h-12 flex-1 text-base font-bold shadow-brand"
+                    onClick={handleAddToCart}
                   >
-                    <Minus size={18} />
-                  </button>
-                  <span className="w-12 text-center font-medium text-warm-900 select-none">
-                    {quantity}
-                  </span>
-                  <button
-                    type="button"
-                    className="px-4 text-warm-500 hover:text-brand transition-colors h-full flex items-center justify-center"
-                    onClick={() => setQuantity(quantity + 1)}
-                    aria-label="Increase quantity"
-                  >
-                    <Plus size={18} />
+                    <ShoppingBag size={18} />
+                    Add to Cart
                   </button>
                 </div>
-
-                <button
-                  type="button"
-                  className="btn btn-primary h-12 flex-1 text-base font-bold shadow-brand"
-                  onClick={handleAddToCart}
-                >
-                  <ShoppingBag size={18} />
-                  Add to Cart
-                </button>
-              </div>
+              ) : (
+                <div className="p-5 bg-saffron-50 rounded-xl border border-saffron-200 text-warm-900 mb-8 space-y-3">
+                  <p className="font-semibold text-base">Seasonal / Market Price</p>
+                  <p className="text-sm text-warm-700 leading-relaxed">
+                    This specialty item is prepared fresh to order at daily market rate. Please contact the shop directly for today&apos;s price and availability.
+                  </p>
+                  <Link href="/contact" className="btn btn-primary btn-sm inline-flex">
+                    Contact Shop
+                  </Link>
+                </div>
+              )
             ) : (
               <div className="p-4 bg-cream-100 rounded-lg border border-border text-warm-600 text-sm mb-8">
                 We&apos;re sorry, this item is temporarily out of stock. Please check back later.
               </div>
-            )}
-
-            {product.price === null && product.is_available && (
-              <p className="text-sm text-warm-500 italic mb-8">
-                * Price will be updated by the store shortly.
-              </p>
             )}
 
             <div className="mt-12">
@@ -164,7 +170,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
       </div>
       
       {/* ── Sticky Mobile Action Bar ── */}
-      {product.is_available && (
+      {product.is_available && product.price !== null && (
         <div 
           className="fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border shadow-[0_-4px_12px_rgba(0,0,0,0.05)] p-4 md:hidden pb-[calc(1rem+env(safe-area-inset-bottom))] transition-transform duration-300"
         >
@@ -172,7 +178,7 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
             <div className="flex flex-col">
               <span className="text-sm text-text-muted font-medium">Total</span>
               <span className="text-lg font-bold text-warm-900 leading-none">
-                {product.price !== null ? formatPrice(product.price * quantity) : 'Price on Request'}
+                {formatPrice(product.price * quantity)}
               </span>
             </div>
             

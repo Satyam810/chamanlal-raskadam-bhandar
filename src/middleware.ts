@@ -60,9 +60,18 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Redirect authenticated users away from login
+  // Redirect authenticated admin users away from login
   if (isAuthRoute && user) {
-    return NextResponse.redirect(new URL('/admin', request.url))
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single()
+
+    const role = profile?.role
+    if (role === 'owner' || role === 'manager' || role === 'staff') {
+      return NextResponse.redirect(new URL('/admin', request.url))
+    }
   }
 
   return supabaseResponse

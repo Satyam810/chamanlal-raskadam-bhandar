@@ -190,7 +190,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
     updateQuantity(product.id, cartQuantity - 1)
   }
 
-  const canAddToCart = product.is_available
+  const canAddToCart = product.is_available && product.price !== null
 
   return (
     <Link
