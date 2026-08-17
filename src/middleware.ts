@@ -38,10 +38,26 @@ export async function middleware(request: NextRequest) {
   const isAdminRoute = request.nextUrl.pathname.startsWith('/admin')
   const isAuthRoute = request.nextUrl.pathname.startsWith('/admin/login')
 
-  if (isAdminRoute && !isAuthRoute && !user) {
-    const loginUrl = new URL('/admin/login', request.url)
-    loginUrl.searchParams.set('redirect', request.nextUrl.pathname)
-    return NextResponse.redirect(loginUrl)
+  if (isAdminRoute && !isAuthRoute) {
+    if (!user) {
+      const loginUrl = new URL('/admin/login', request.url)
+      loginUrl.searchParams.set('redirect', request.nextUrl.pathname)
+      return NextResponse.redirect(loginUrl)
+    }
+
+    // Role check
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single()
+
+    const role = profile?.role
+    if (role !== 'owner' && role !== 'manager' && role !== 'staff') {
+      const loginUrl = new URL('/admin/login', request.url)
+      loginUrl.searchParams.set('error', 'unauthorized')
+      return NextResponse.redirect(loginUrl)
+    }
   }
 
   // Redirect authenticated users away from login

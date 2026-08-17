@@ -1,6 +1,8 @@
 'use client'
 
 import { Menu, X } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { createClient } from '@/lib/supabase/client'
 import { mockBusinessSettings } from '@/lib/mock-data'
 import { getShopStatusLabel } from '@/lib/utils'
 
@@ -15,7 +17,15 @@ interface AdminHeaderProps {
 }
 
 export default function AdminHeader({ title, mobileMenuOpen, onToggleMobileMenu }: AdminHeaderProps) {
+  const router = useRouter()
+  const supabase = createClient()
   const { shop_status } = mockBusinessSettings
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut()
+    router.push('/admin/login')
+    router.refresh()
+  }
 
   const statusClass =
     shop_status === 'open'
@@ -89,6 +99,14 @@ export default function AdminHeader({ title, mobileMenuOpen, onToggleMobileMenu 
           />
           {getShopStatusLabel(shop_status)}
         </span>
+
+        {/* Logout Button */}
+        <button
+          onClick={handleLogout}
+          className="ml-2 text-xs font-medium text-warm-500 hover:text-brand transition-colors flex items-center gap-1 bg-cream-50 px-2 py-1.5 rounded-md border border-border"
+        >
+          Logout
+        </button>
       </div>
     </header>
   )

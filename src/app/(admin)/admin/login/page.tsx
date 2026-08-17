@@ -4,22 +4,37 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Shield, ArrowRight } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { useToast } from '@/components/ui/Toast'
 
 export default function AdminLoginPage() {
   const router = useRouter()
+  const { toast } = useToast()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const supabase = createClient()
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
 
-    // Phase 1 Demo: Just redirect to admin dashboard
-    // Phase 2 will implement actual Supabase authentication
-    setTimeout(() => {
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    })
+
+    if (error) {
+      toast({
+        title: 'Login Failed',
+        description: error.message,
+        type: 'error',
+      })
+      setIsLoading(false)
+    } else {
       router.push('/admin')
-    }, 1000)
+      router.refresh()
+    }
   }
 
   return (
@@ -46,11 +61,6 @@ export default function AdminLoginPage() {
           </div>
 
           <form onSubmit={handleLogin} className="p-6 sm:p-8 space-y-6">
-            
-            <div className="bg-blue-50 border-l-4 border-blue-500 p-3 text-xs text-blue-800 rounded-r">
-              <strong>Phase 1 Note:</strong> Authentication is bypassed for demo purposes. Any credentials will log you in.
-            </div>
-
             <div className="space-y-4">
               <div>
                 <label className="form-label" htmlFor="email">Email Address</label>
@@ -105,7 +115,7 @@ export default function AdminLoginPage() {
         </div>
         
         <p className="text-center text-warm-500/50 text-xs mt-8">
-          Secure Access Portal • V1.0 (Phase 1)
+          Secure Access Portal
         </p>
       </div>
     </div>
