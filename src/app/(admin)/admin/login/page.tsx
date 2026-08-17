@@ -38,29 +38,29 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-warm-dark flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Decorative background elements */}
+    <div className="min-h-screen bg-warm-dark flex items-center justify-center p-4 sm:p-6 md:p-8 lg:p-12 relative overflow-hidden">
+      {/* Decorative ambient background glows */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none opacity-20">
-        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-brand blur-[120px]"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-brand-dark blur-[120px]"></div>
+        <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full bg-brand blur-[140px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] rounded-full bg-brand-dark blur-[140px]" />
       </div>
 
-      <div className="w-full max-w-md relative z-10">
-        <div className="text-center mb-8">
-          <h1 className="font-display text-3xl text-saffron-50 mb-2">Chamanlal</h1>
-          <p className="text-saffron-300 text-sm tracking-widest uppercase font-semibold">Raskadam Bhandar</p>
+      <div className="w-full max-w-md sm:max-w-lg lg:max-w-[480px] relative z-10 my-auto">
+        <div className="text-center mb-8 sm:mb-10">
+          <h1 className="font-display text-3xl sm:text-4xl text-saffron-50 mb-2 tracking-tight">Chamanlal</h1>
+          <p className="text-saffron-300 text-xs sm:text-sm tracking-[0.2em] uppercase font-semibold">Raskadam Bhandar</p>
         </div>
 
-        <div className="bg-surface rounded-2xl shadow-xl overflow-hidden">
-          <div className="bg-brand/10 border-b border-brand/20 p-6 flex flex-col items-center justify-center text-center">
-            <div className="w-12 h-12 bg-brand rounded-full flex items-center justify-center text-white mb-4 shadow-brand">
-              <Shield size={24} />
+        <div className="bg-surface rounded-2xl shadow-2xl border border-white/10 overflow-hidden backdrop-blur-sm">
+          <div className="bg-brand/10 border-b border-brand/15 p-6 sm:p-8 flex flex-col items-center justify-center text-center">
+            <div className="w-14 h-14 bg-brand rounded-2xl flex items-center justify-center text-white mb-4 shadow-brand transition-transform hover:scale-105">
+              <Shield size={28} />
             </div>
-            <h2 className="text-xl font-bold text-warm-900 mb-1">Admin Portal</h2>
-            <p className="text-warm-500 text-sm">Sign in to manage your shop</p>
+            <h2 className="text-xl sm:text-2xl font-bold text-warm-900 mb-1 tracking-tight">Admin Portal</h2>
+            <p className="text-warm-500 text-sm">Sign in with your credentials to manage your store</p>
           </div>
 
-          <form onSubmit={handleLogin} className="p-6 sm:p-8 space-y-6">
+          <form onSubmit={handleLogin} className="p-6 sm:p-8 md:p-9 space-y-6">
             <div className="space-y-4">
               <div>
                 <label className="form-label" htmlFor="email">Email Address</label>
@@ -70,8 +70,9 @@ export default function AdminLoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="form-input bg-cream-50 focus:bg-white"
+                  className="form-input bg-cream-50 focus:bg-white text-base h-11"
                   placeholder="admin@example.com"
+                  autoComplete="email"
                 />
               </div>
               
@@ -85,8 +86,9 @@ export default function AdminLoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="form-input bg-cream-50 focus:bg-white"
+                  className="form-input bg-cream-50 focus:bg-white text-base h-11"
                   placeholder="••••••••"
+                  autoComplete="current-password"
                 />
               </div>
             </div>
@@ -94,7 +96,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="btn btn-primary w-full h-12 shadow-brand flex items-center justify-center gap-2 group"
+              className="btn btn-primary w-full h-12 shadow-brand flex items-center justify-center gap-2 group text-base font-semibold"
             >
               {isLoading ? (
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -107,15 +109,15 @@ export default function AdminLoginPage() {
             </button>
           </form>
           
-          <div className="border-t border-border bg-cream-50 p-4 text-center">
-            <Link href="/" className="text-sm font-medium text-warm-500 hover:text-brand transition-colors">
+          <div className="border-t border-border bg-cream-50/70 p-4 sm:p-5 text-center">
+            <Link href="/" className="text-sm font-medium text-warm-600 hover:text-brand transition-colors inline-flex items-center gap-1">
               &larr; Return to public website
             </Link>
           </div>
         </div>
         
-        <p className="text-center text-warm-500/50 text-xs mt-8">
-          Secure Access Portal
+        <p className="text-center text-warm-400/60 text-xs mt-6 sm:mt-8 tracking-wider uppercase font-medium">
+          Protected Management Portal
         </p>
       </div>
     </div>
