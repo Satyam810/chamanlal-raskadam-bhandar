@@ -1,10 +1,12 @@
 'use client'
 
 import { Menu, X } from 'lucide-react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { mockBusinessSettings } from '@/lib/mock-data'
 import { getShopStatusLabel } from '@/lib/utils'
+import type { ShopStatus } from '@/types'
+import { getAdminBusinessSettings } from '@/lib/supabase/admin-actions'
 
 // ----------------------------------------------------------
 // AdminHeader component
@@ -19,7 +21,17 @@ interface AdminHeaderProps {
 export default function AdminHeader({ title, mobileMenuOpen, onToggleMobileMenu }: AdminHeaderProps) {
   const router = useRouter()
   const supabase = createClient()
-  const { shop_status } = mockBusinessSettings
+  const [shopStatus, setShopStatus] = useState<ShopStatus>('open')
+
+  useEffect(() => {
+    async function loadStatus() {
+      const data = await getAdminBusinessSettings()
+      if (data?.shop_status) {
+        setShopStatus(data.shop_status)
+      }
+    }
+    loadStatus()
+  }, [])
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -28,9 +40,9 @@ export default function AdminHeader({ title, mobileMenuOpen, onToggleMobileMenu 
   }
 
   const statusClass =
-    shop_status === 'open'
+    shopStatus === 'open'
       ? 'shop-open'
-      : shop_status === 'temporarily_closed'
+      : shopStatus === 'temporarily_closed'
       ? 'shop-temporarily-closed'
       : 'shop-closed'
 
@@ -97,7 +109,7 @@ export default function AdminHeader({ title, mobileMenuOpen, onToggleMobileMenu 
               flexShrink: 0,
             }}
           />
-          {getShopStatusLabel(shop_status)}
+          {getShopStatusLabel(shopStatus)}
         </span>
 
         {/* Logout Button */}

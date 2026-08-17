@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import Link from 'next/link'
 import { Search, ShoppingBag, Eye } from 'lucide-react'
-import { mockOrders } from '@/lib/mock-data'
 import { formatDateTime, getOrderStatusLabel, getOrderStatusColor } from '@/lib/utils'
-import type { OrderStatus } from '@/types'
+import type { Order, OrderStatus } from '@/types'
+import { getAdminOrders } from '@/lib/supabase/admin-actions'
 
 // ----------------------------------------------------------
 // Status filter tabs
@@ -26,11 +26,23 @@ const STATUS_TABS: { label: string; value: OrderStatus | 'all' }[] = [
 // ----------------------------------------------------------
 
 export default function AdminOrdersPage() {
+  const [orders, setOrders] = useState<Order[]>([])
   const [activeTab, setActiveTab] = useState<OrderStatus | 'all'>('all')
   const [search, setSearch] = useState('')
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    async function loadOrders() {
+      setIsLoading(true)
+      const data = await getAdminOrders()
+      setOrders(data)
+      setIsLoading(false)
+    }
+    loadOrders()
+  }, [])
 
   const filtered = useMemo(() => {
-    return mockOrders.filter((order) => {
+    return orders.filter((order) => {
       const matchesStatus = activeTab === 'all' || order.status === activeTab
       const q = search.toLowerCase().trim()
       const matchesSearch =
@@ -40,7 +52,7 @@ export default function AdminOrdersPage() {
         order.customer_phone.includes(q)
       return matchesStatus && matchesSearch
     })
-  }, [activeTab, search])
+  }, [orders, activeTab, search])
 
   return (
     <div className="page-enter" style={{ padding: '1.5rem' }}>
@@ -69,8 +81,8 @@ export default function AdminOrdersPage() {
           {STATUS_TABS.map((tab) => {
             const count =
               tab.value === 'all'
-                ? mockOrders.length
-                : mockOrders.filter((o) => o.status === tab.value).length
+                ? orders.length
+                : orders.filter((o) => o.status === tab.value).length
             const isActive = activeTab === tab.value
             return (
               <button

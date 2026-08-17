@@ -1,42 +1,115 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Plus, Search, Edit, Archive, Filter } from 'lucide-react'
-
-import { mockProducts, mockCategories } from '@/lib/mock-data'
 import { formatPrice } from '@/lib/utils'
-import { Badge } from '@/components/ui/Badge'
 import { useToast } from '@/components/ui/Toast'
+import type { Product, Category } from '@/types'
+import {
+  getAdminProducts,
+  getAdminCategories,
+  toggleProductAvailabilityAction,
+  toggleProductFeaturedAction,
+  archiveProductAction,
+} from '@/lib/supabase/admin-actions'
 
 export default function AdminProductsPage() {
+  const [products, setProducts] = useState<Product[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
+  const [isLoading, setIsLoading] = useState(true)
   const { toast } = useToast()
-  
-  // Filter products
-  const filteredProducts = mockProducts.filter(product => {
-    const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                          (product.description?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false)
+
+  async function loadData() {
+    setIsLoading(true)
+    const [pList, cList] = await Promise.all([
+      getAdminProducts(),
+      getAdminCategories(),
+    ])
+    setProducts(pList)
+    setCategories(cList)
+    setIsLoading(false)
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  const filteredProducts = products.filter((product) => {
+    const matchesSearch =
+      product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (product.description?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false)
     const matchesCategory = categoryFilter === 'all' || product.category_id === categoryFilter
     return matchesSearch && matchesCategory && !product.is_archived
   })
 
-  const toggleAvailability = (id: string, current: boolean) => {
-    toast({
-      title: 'Status Updated',
-      description: `Product marked as ${!current ? 'available' : 'unavailable'} (Demo)`,
-      type: 'success'
-    })
+  const handleToggleAvailability = async (id: string, current: boolean) => {
+    // Optimistic update
+    setProducts((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, is_available: !current } : p))
+    )
+    const res = await toggleProductAvailabilityAction(id, !current)
+    if (res.success) {
+      toast({
+        title: 'Status Updated',
+        description: `Product marked as ${!current ? 'available' : 'unavailable'}.`,
+        type: 'success',
+      })
+    } else {
+      toast({
+        title: 'Update Failed',
+        description: res.error || 'Could not update availability.',
+        type: 'error',
+      })
+      loadData()
+    }
   }
 
-  const toggleFeatured = (id: string, current: boolean) => {
-    toast({
-      title: 'Status Updated',
-      description: `Product ${!current ? 'added to' : 'removed from'} featured list (Demo)`,
-      type: 'success'
-    })
+  const handleToggleFeatured = async (id: string, current: boolean) => {
+    // Optimistic update
+    setProducts((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, is_featured: !current } : p))
+    )
+    const res = await toggleProductFeaturedAction(id, !current)
+    if (res.success) {
+      toast({
+        title: 'Status Updated',
+        description: `Product ${!current ? 'added to' : 'removed from'} featured list.`,
+        type: 'success',
+      })
+    } else {
+      toast({
+        title: 'Update Failed',
+        description: res.error || 'Could not update featured status.',
+        type: 'error',
+      })
+      loadData()
+    }
+  }
+
+  const handleArchive = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to archive "${name}"? It will no longer appear on the public website.`)) {
+      return
+    }
+
+    const res = await archiveProductAction(id)
+    if (res.success) {
+      setProducts((prev) => prev.filter((p) => p.id !== id))
+      toast({
+        title: 'Product Archived',
+        description: `"${name}" has been archived.`,
+        type: 'success',
+      })
+    } else {
+      toast({
+        title: 'Archive Failed',
+        description: res.error || 'Could not archive product.',
+        type: 'error',
+      })
+    }
   }
 
   return (
@@ -72,7 +145,7 @@ export default function AdminProductsPage() {
               className="form-input pl-9 h-10 py-0 appearance-none bg-white"
             >
               <option value="all">All Categories</option>
-              {mockCategories.map(cat => (
+              {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>{cat.name}</option>
               ))}
             </select>
@@ -93,9 +166,9 @@ export default function AdminProductsPage() {
             </thead>
             <tbody>
               {filteredProducts.length > 0 ? (
-                filteredProducts.map(product => {
-                  const category = mockCategories.find(c => c.id === product.category_id)
-                  const primaryImage = product.images?.find(i => i.is_primary) || product.images?.[0]
+                filteredProducts.map((product) => {
+                  const category = categories.find((c) => c.id === product.category_id) || product.category
+                  const primaryImage = product.primary_image || product.images?.find((i) => i.is_primary) || product.images?.[0]
                   
                   return (
                     <tr key={product.id}>
@@ -113,7 +186,9 @@ export default function AdminProductsPage() {
                         <div className="text-xs text-warm-500 mt-0.5">{category?.name || 'Uncategorized'}</div>
                       </td>
                       <td>
-                        <div className="font-medium text-warm-900">{formatPrice(product.price)}</div>
+                        <div className="font-medium text-warm-900">
+                          {product.price !== null ? formatPrice(product.price) : 'Price on Request'}
+                        </div>
                         <div className="text-xs text-warm-500 mt-0.5">per {product.unit}</div>
                       </td>
                       <td className="text-center">
@@ -122,7 +197,7 @@ export default function AdminProductsPage() {
                             type="checkbox" 
                             className="sr-only peer" 
                             checked={product.is_available} 
-                            onChange={() => toggleAvailability(product.id, product.is_available)}
+                            onChange={() => handleToggleAvailability(product.id, product.is_available)}
                           />
                           <div className="w-9 h-5 bg-warm-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-green-500"></div>
                         </label>
@@ -133,17 +208,25 @@ export default function AdminProductsPage() {
                             type="checkbox" 
                             className="sr-only peer" 
                             checked={product.is_featured} 
-                            onChange={() => toggleFeatured(product.id, product.is_featured)}
+                            onChange={() => handleToggleFeatured(product.id, product.is_featured)}
                           />
                           <div className="w-9 h-5 bg-warm-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand"></div>
                         </label>
                       </td>
                       <td className="text-right">
                         <div className="flex justify-end gap-2">
-                          <button className="p-1.5 text-warm-500 hover:text-brand hover:bg-saffron-50 rounded transition-colors" title="Edit">
+                          <Link
+                            href={`/admin/products/${product.id}/edit`}
+                            className="p-1.5 text-warm-500 hover:text-brand hover:bg-saffron-50 rounded transition-colors inline-block"
+                            title="Edit"
+                          >
                             <Edit size={16} />
-                          </button>
-                          <button className="p-1.5 text-warm-500 hover:text-red-500 hover:bg-red-50 rounded transition-colors" title="Archive">
+                          </Link>
+                          <button
+                            onClick={() => handleArchive(product.id, product.name)}
+                            className="p-1.5 text-warm-500 hover:text-red-500 hover:bg-red-50 rounded transition-colors"
+                            title="Archive"
+                          >
                             <Archive size={16} />
                           </button>
                         </div>
@@ -154,7 +237,7 @@ export default function AdminProductsPage() {
               ) : (
                 <tr>
                   <td colSpan={6} className="text-center py-12 text-warm-500">
-                    No products found matching your search.
+                    {isLoading ? 'Loading products…' : 'No products found matching your search.'}
                   </td>
                 </tr>
               )}
@@ -165,9 +248,9 @@ export default function AdminProductsPage() {
         {/* Mobile Products List */}
         <div className="md:hidden flex flex-col divide-y divide-border">
           {filteredProducts.length > 0 ? (
-            filteredProducts.map(product => {
-              const category = mockCategories.find(c => c.id === product.category_id)
-              const primaryImage = product.images?.find(i => i.is_primary) || product.images?.[0]
+            filteredProducts.map((product) => {
+              const category = categories.find((c) => c.id === product.category_id) || product.category
+              const primaryImage = product.primary_image || product.images?.find((i) => i.is_primary) || product.images?.[0]
               
               return (
                 <div key={product.id} className="p-4 flex flex-col gap-3">
@@ -182,13 +265,20 @@ export default function AdminProductsPage() {
                     <div className="flex-1">
                       <div className="font-semibold text-warm-900 text-[15px]">{product.name}</div>
                       <div className="text-xs text-warm-600 mb-1">{category?.name || 'Uncategorized'}</div>
-                      <div className="font-medium text-brand text-sm">{formatPrice(product.price)} / {product.unit}</div>
+                      <div className="font-medium text-brand text-sm">
+                        {product.price !== null ? formatPrice(product.price) : 'Price on Request'} / {product.unit}
+                      </div>
                     </div>
                     
                     <div className="flex flex-col gap-2 shrink-0">
-                      <button className="btn btn-ghost btn-sm btn-icon" style={{ padding: '0.375rem', minWidth: '40px', minHeight: '40px' }} title="Edit">
+                      <Link
+                        href={`/admin/products/${product.id}/edit`}
+                        className="btn btn-ghost btn-sm btn-icon"
+                        style={{ padding: '0.375rem', minWidth: '40px', minHeight: '40px' }}
+                        title="Edit"
+                      >
                         <Edit size={16} />
-                      </button>
+                      </Link>
                     </div>
                   </div>
                   
@@ -199,7 +289,7 @@ export default function AdminProductsPage() {
                           type="checkbox" 
                           className="sr-only peer" 
                           checked={product.is_available} 
-                          onChange={() => toggleAvailability(product.id, product.is_available)}
+                          onChange={() => handleToggleAvailability(product.id, product.is_available)}
                         />
                         <div className="w-10 h-6 bg-warm-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"></div>
                       </label>
@@ -212,7 +302,7 @@ export default function AdminProductsPage() {
                           type="checkbox" 
                           className="sr-only peer" 
                           checked={product.is_featured} 
-                          onChange={() => toggleFeatured(product.id, product.is_featured)}
+                          onChange={() => handleToggleFeatured(product.id, product.is_featured)}
                         />
                         <div className="w-10 h-6 bg-warm-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand"></div>
                       </label>
@@ -224,7 +314,7 @@ export default function AdminProductsPage() {
             })
           ) : (
             <div className="p-8 text-center text-warm-500">
-              No products found matching your search.
+              {isLoading ? 'Loading products…' : 'No products found matching your search.'}
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 'use client'
 
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import {
   ShoppingBag,
@@ -9,15 +10,19 @@ import {
   TrendingUp,
   Star,
   PackageCheck,
-  AlertTriangle,
   Plus,
   Eye,
   Settings,
 } from 'lucide-react'
-import { mockDashboardStats, mockOrders, mockBusinessSettings } from '@/lib/mock-data'
 import { formatPrice, formatDateTime, getOrderStatusLabel, getOrderStatusColor } from '@/lib/utils'
 import { useToast, ToastViewport } from '@/components/admin/Toast'
-import type { ShopStatus } from '@/types'
+import type { ShopStatus, DashboardStats, Order, BusinessSettings } from '@/types'
+import {
+  getAdminDashboardStats,
+  getAdminRecentOrders,
+  getAdminBusinessSettings,
+  updateShopStatusAction,
+} from '@/lib/supabase/admin-actions'
 
 // ----------------------------------------------------------
 // Stat card component
@@ -85,56 +90,83 @@ function StatCard({ label, value, icon: Icon, iconColor, iconBg }: StatCardProps
 
 export default function AdminDashboardPage() {
   const { toasts, toast, removeToast } = useToast()
-  const stats = mockDashboardStats
-  const recentOrders = mockOrders.slice(0, 5)
-  const { shop_status } = mockBusinessSettings
+  const [stats, setStats] = useState<DashboardStats | null>(null)
+  const [recentOrders, setRecentOrders] = useState<Order[]>([])
+  const [settings, setSettings] = useState<BusinessSettings | null>(null)
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
 
-  function handleShopStatus(status: ShopStatus) {
-    toast.success(
-      'Status updated (mock)',
-      `Shop status set to "${status}". Connect Supabase in Phase 2 to persist.`
-    )
+  useEffect(() => {
+    async function loadData() {
+      const [s, o, b] = await Promise.all([
+        getAdminDashboardStats(),
+        getAdminRecentOrders(5),
+        getAdminBusinessSettings(),
+      ])
+      setStats(s)
+      setRecentOrders(o)
+      setSettings(b)
+    }
+    loadData()
+  }, [])
+
+  async function handleShopStatus(status: ShopStatus) {
+    setIsUpdatingStatus(true)
+    const res = await updateShopStatusAction(status)
+    if (res.success) {
+      if (settings) {
+        setSettings({ ...settings, shop_status: status })
+      }
+      toast.success(
+        'Status updated',
+        `Shop status set to "${status.replace('_', ' ')}".`
+      )
+    } else {
+      toast.error('Update Failed', res.error || 'Could not update status.')
+    }
+    setIsUpdatingStatus(false)
   }
+
+  const shop_status = settings?.shop_status ?? 'open'
 
   const statCards = [
     {
       label: "Today's Orders",
-      value: stats.today_orders,
+      value: stats ? stats.today_orders : '—',
       icon: ShoppingBag,
       iconColor: 'hsl(210, 80%, 30%)',
       iconBg: 'hsl(210, 90%, 93%)',
     },
     {
       label: 'New Orders',
-      value: stats.new_orders,
+      value: stats ? stats.new_orders : '—',
       icon: Star,
       iconColor: 'hsl(30, 90%, 32%)',
       iconBg: 'hsl(38, 92%, 92%)',
     },
     {
       label: 'Preparing',
-      value: stats.preparing_orders,
+      value: stats ? stats.preparing_orders : '—',
       icon: Clock,
       iconColor: 'hsl(280, 60%, 32%)',
       iconBg: 'hsl(280, 72%, 93%)',
     },
     {
       label: 'Ready',
-      value: stats.ready_orders,
+      value: stats ? stats.ready_orders : '—',
       icon: PackageCheck,
       iconColor: 'hsl(142, 60%, 26%)',
       iconBg: 'hsl(142, 72%, 92%)',
     },
     {
       label: 'Completed Today',
-      value: stats.completed_today,
+      value: stats ? stats.completed_today : '—',
       icon: CheckCircle2,
       iconColor: 'hsl(142, 50%, 24%)',
       iconBg: 'hsl(142, 60%, 92%)',
     },
     {
       label: "Today's Revenue",
-      value: formatPrice(stats.today_revenue),
+      value: stats ? formatPrice(stats.today_revenue) : '—',
       icon: TrendingUp,
       iconColor: 'hsl(30, 88%, 38%)',
       iconBg: 'var(--color-saffron-100)',
@@ -143,26 +175,6 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="page-enter" style={{ padding: '1.5rem' }}>
-      {/* Phase 1 notice */}
-      <div
-        style={{
-          background: 'hsl(210, 90%, 97%)',
-          border: '1px solid hsl(210, 80%, 85%)',
-          borderRadius: 'var(--radius-md)',
-          padding: '0.75rem 1rem',
-          marginBottom: '1.5rem',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.75rem',
-        }}
-      >
-        <AlertTriangle size={16} style={{ color: 'hsl(210, 80%, 36%)', flexShrink: 0 }} />
-        <p style={{ fontSize: '0.875rem', color: 'hsl(210, 80%, 28%)' }}>
-          <strong>Phase 1 — Mock Data:</strong> Dashboard is showing mock data. Connect Supabase in
-          Phase 2 for live data.
-        </p>
-      </div>
-
       {/* Stats grid */}
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', marginBottom: '1.5rem' }}>
         {statCards.map((card) => (
@@ -208,6 +220,7 @@ export default function AdminDashboardPage() {
           {/* Status buttons */}
           <div className="flex flex-wrap gap-2">
             <button
+              disabled={isUpdatingStatus}
               className="btn btn-sm"
               style={{ background: 'hsl(142, 60%, 92%)', color: 'hsl(142, 60%, 26%)', border: 'none' }}
               onClick={() => handleShopStatus('open')}
@@ -216,6 +229,7 @@ export default function AdminDashboardPage() {
               Open Shop
             </button>
             <button
+              disabled={isUpdatingStatus}
               className="btn btn-sm"
               style={{ background: 'hsl(38, 92%, 92%)', color: 'hsl(30, 90%, 30%)', border: 'none' }}
               onClick={() => handleShopStatus('temporarily_closed')}
@@ -224,6 +238,7 @@ export default function AdminDashboardPage() {
               Temp Close
             </button>
             <button
+              disabled={isUpdatingStatus}
               className="btn btn-sm"
               style={{ background: 'hsl(0, 80%, 94%)', color: 'hsl(0, 72%, 38%)', border: 'none' }}
               onClick={() => handleShopStatus('closed')}
@@ -234,7 +249,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.875rem' }}>
-            Phase 2: Changes will reflect on the customer website after Supabase connection.
+            Status changes reflect immediately across public menu and checkout.
           </p>
         </div>
 

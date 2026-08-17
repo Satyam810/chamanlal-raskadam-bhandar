@@ -238,7 +238,12 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
           <button
             className="admin-nav-item"
             style={{ width: '100%', background: 'none', border: 'none' }}
-            onClick={() => alert('Authentication will be active after Supabase setup in Phase 2.')}
+            onClick={async () => {
+              const { createClient } = await import('@/lib/supabase/client')
+              const supabase = createClient()
+              await supabase.auth.signOut()
+              window.location.href = '/admin/login'
+            }}
           >
             <LogOut size={16} style={{ flexShrink: 0 }} />
             <span>Sign Out</span>

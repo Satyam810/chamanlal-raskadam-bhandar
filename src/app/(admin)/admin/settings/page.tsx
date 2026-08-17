@@ -1,55 +1,101 @@
 'use client'
 
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { Save, AlertCircle } from 'lucide-react'
-
-import { mockBusinessSettings } from '@/lib/mock-data'
-import { businessSettingsSchema, type BusinessSettingsFormValues } from '@/lib/validations'
+import { useState, useEffect } from 'react'
+import { Save } from 'lucide-react'
 import { useToast } from '@/components/ui/Toast'
+import type { BusinessSettings } from '@/types'
+import {
+  getAdminBusinessSettings,
+  updateBusinessSettingsAction,
+} from '@/lib/supabase/admin-actions'
 
 export default function AdminSettingsPage() {
   const { toast } = useToast()
+  const [settings, setSettings] = useState<BusinessSettings | null>(null)
+  const [shopName, setShopName] = useState('')
+  const [tagline, setTagline] = useState('')
+  const [mobile, setMobile] = useState('')
+  const [whatsapp, setWhatsapp] = useState('')
+  const [email, setEmail] = useState('')
+  const [address, setAddress] = useState('')
+  const [googleMapsUrl, setGoogleMapsUrl] = useState('')
+  const [instagramUrl, setInstagramUrl] = useState('')
+  const [facebookUrl, setFacebookUrl] = useState('')
+  const [deliveryEnabled, setDeliveryEnabled] = useState(false)
+  const [deliveryFee, setDeliveryFee] = useState<number>(0)
+  const [minOrderAmount, setMinOrderAmount] = useState<number>(0)
+  const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const {
-    register,
-    handleSubmit,
-    watch,
-    formState: { errors },
-  } = useForm<BusinessSettingsFormValues>({
-    resolver: zodResolver(businessSettingsSchema),
-    defaultValues: {
-      shop_name: mockBusinessSettings.shop_name,
-      tagline: mockBusinessSettings.tagline || '',
-      mobile: mockBusinessSettings.mobile || '',
-      whatsapp: mockBusinessSettings.whatsapp || '',
-      email: mockBusinessSettings.email || '',
-      address: mockBusinessSettings.address || '',
-      google_maps_url: mockBusinessSettings.google_maps_url || '',
-      instagram_url: mockBusinessSettings.instagram_url || '',
-      facebook_url: mockBusinessSettings.facebook_url || '',
-      delivery_enabled: mockBusinessSettings.delivery_enabled,
-      delivery_fee: mockBusinessSettings.delivery_fee,
-      min_order_amount: mockBusinessSettings.min_order_amount,
-    },
-  })
+  useEffect(() => {
+    async function loadSettings() {
+      setIsLoading(true)
+      const data = await getAdminBusinessSettings()
+      setSettings(data)
+      setShopName(data.shop_name)
+      setTagline(data.tagline || '')
+      setMobile(data.mobile || '')
+      setWhatsapp(data.whatsapp || '')
+      setEmail(data.email || '')
+      setAddress(data.address || '')
+      setGoogleMapsUrl(data.google_maps_url || '')
+      setInstagramUrl(data.instagram_url || '')
+      setFacebookUrl(data.facebook_url || '')
+      setDeliveryEnabled(data.delivery_enabled)
+      setDeliveryFee(data.delivery_fee)
+      setMinOrderAmount(data.min_order_amount)
+      setIsLoading(false)
+    }
+    loadSettings()
+  }, [])
 
-  const deliveryEnabled = watch('delivery_enabled')
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!shopName.trim()) {
+      toast({ title: 'Validation Error', description: 'Shop name is required.', type: 'error' })
+      return
+    }
 
-  const onSubmit = async (data: BusinessSettingsFormValues) => {
     setIsSubmitting(true)
-    
-    // Simulate API call
-    setTimeout(() => {
+
+    const res = await updateBusinessSettingsAction({
+      shop_name: shopName.trim(),
+      tagline: tagline.trim() || null,
+      mobile: mobile.trim() || null,
+      whatsapp: whatsapp.trim() || null,
+      email: email.trim() || null,
+      address: address.trim() || null,
+      google_maps_url: googleMapsUrl.trim() || null,
+      instagram_url: instagramUrl.trim() || null,
+      facebook_url: facebookUrl.trim() || null,
+      delivery_enabled: deliveryEnabled,
+      delivery_fee: Number(deliveryFee),
+      min_order_amount: Number(minOrderAmount),
+    })
+
+    if (res.success) {
       toast({
         title: 'Settings Saved',
-        description: 'Business information updated successfully (Demo Mode).',
+        description: 'Business information updated successfully.',
         type: 'success',
       })
-      setIsSubmitting(false)
-    }, 800)
+    } else {
+      toast({
+        title: 'Save Failed',
+        description: res.error || 'Could not save settings.',
+        type: 'error',
+      })
+    }
+
+    setIsSubmitting(false)
+  }
+
+  if (isLoading) {
+    return (
+      <div className="p-8 text-center text-warm-500">
+        Loading business information…
+      </div>
+    )
   }
 
   return (
@@ -61,137 +107,105 @@ export default function AdminSettingsPage() {
         </div>
       </div>
 
-      <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg mb-8 flex gap-3 text-sm text-blue-800">
-        <AlertCircle size={20} className="shrink-0 mt-0.5 text-blue-500" />
-        <div>
-          <p className="font-semibold mb-1">Phase 1 Demo Mode</p>
-          <p>These settings are currently populated from mock data. Saving will show a success message but will not persist until Phase 2 when Supabase is connected.</p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
-        
+      <form onSubmit={handleSubmit} className="space-y-8">
         {/* Core Identity */}
         <section className="card p-6">
           <h2 className="text-lg font-bold text-warm-900 mb-6 border-b border-border pb-2">Core Identity</h2>
           
           <div className="space-y-5">
             <div>
-              <label className="form-label">Shop Name *</label>
+              <label className="form-label" htmlFor="shop-name">Shop Name *</label>
               <input
+                id="shop-name"
                 type="text"
-                className={`form-input ${errors.shop_name ? 'form-input-error' : ''}`}
-                {...register('shop_name')}
+                required
+                className="form-input"
+                value={shopName}
+                onChange={(e) => setShopName(e.target.value)}
               />
-              {errors.shop_name && <p className="form-error">{errors.shop_name.message}</p>}
             </div>
             
             <div>
-              <label className="form-label">Tagline (Optional)</label>
+              <label className="form-label" htmlFor="tagline">Tagline (Optional)</label>
               <input
+                id="tagline"
                 type="text"
                 className="form-input"
-                placeholder="e.g. A legendary sweet shop in Dalsingsarai"
-                {...register('tagline')}
+                placeholder="e.g. Freshly Made, Every Single Day"
+                value={tagline}
+                onChange={(e) => setTagline(e.target.value)}
               />
               <p className="form-hint">A short description shown on the home page and in SEO tags.</p>
-              {errors.tagline && <p className="form-error">{errors.tagline.message}</p>}
             </div>
           </div>
         </section>
 
-        {/* Contact Information */}
+        {/* Contact Details */}
         <section className="card p-6">
           <h2 className="text-lg font-bold text-warm-900 mb-6 border-b border-border pb-2">Contact & Location</h2>
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label className="form-label">Mobile Number</label>
+              <label className="form-label" htmlFor="mobile">Mobile Number</label>
               <input
+                id="mobile"
                 type="tel"
                 className="form-input"
-                placeholder="10-digit number"
-                {...register('mobile')}
+                placeholder="9876543210"
+                value={mobile}
+                onChange={(e) => setMobile(e.target.value)}
               />
-              {errors.mobile && <p className="form-error">{errors.mobile.message}</p>}
             </div>
             
             <div>
-              <label className="form-label">WhatsApp Number</label>
+              <label className="form-label" htmlFor="whatsapp">WhatsApp Number</label>
               <input
+                id="whatsapp"
                 type="tel"
                 className="form-input"
-                placeholder="Include country code, e.g., 919876543210"
-                {...register('whatsapp')}
+                placeholder="9876543210"
+                value={whatsapp}
+                onChange={(e) => setWhatsapp(e.target.value)}
               />
-              <p className="form-hint">Used for the WhatsApp chat button.</p>
-              {errors.whatsapp && <p className="form-error">{errors.whatsapp.message}</p>}
-            </div>
-            
-            <div className="md:col-span-2">
-              <label className="form-label">Physical Address</label>
-              <textarea
-                rows={2}
-                className="form-input resize-none"
-                {...register('address')}
-              />
-              {errors.address && <p className="form-error">{errors.address.message}</p>}
-            </div>
-            
-            <div className="md:col-span-2">
-              <label className="form-label">Google Maps URL</label>
-              <input
-                type="url"
-                className="form-input"
-                placeholder="https://maps.google.com/..."
-                {...register('google_maps_url')}
-              />
-              {errors.google_maps_url && <p className="form-error">{errors.google_maps_url.message}</p>}
             </div>
           </div>
-        </section>
 
-        {/* Delivery Settings */}
-        <section className="card p-6">
-          <h2 className="text-lg font-bold text-warm-900 mb-6 border-b border-border pb-2">Delivery Settings</h2>
-          
-          <div className="space-y-6">
-            <label className="flex items-center gap-3 cursor-pointer">
+          <div className="mt-5 space-y-5">
+            <div>
+              <label className="form-label" htmlFor="email">Email Address</label>
               <input
-                type="checkbox"
-                className="w-5 h-5 rounded text-brand focus:ring-brand border-border"
-                {...register('delivery_enabled')}
+                id="email"
+                type="email"
+                className="form-input"
+                placeholder="contact@chamanlal.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
-              <div>
-                <div className="font-medium text-warm-900">Enable Local Delivery</div>
-                <div className="text-sm text-warm-500">Allow customers to choose delivery at checkout.</div>
-              </div>
-            </label>
+            </div>
 
-            {deliveryEnabled && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 p-4 bg-cream-50 rounded-lg border border-border">
-                <div>
-                  <label className="form-label">Delivery Fee (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    className="form-input"
-                    {...register('delivery_fee', { valueAsNumber: true })}
-                  />
-                  {errors.delivery_fee && <p className="form-error">{errors.delivery_fee.message}</p>}
-                </div>
-                <div>
-                  <label className="form-label">Minimum Order Amount (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    className="form-input"
-                    {...register('min_order_amount', { valueAsNumber: true })}
-                  />
-                  {errors.min_order_amount && <p className="form-error">{errors.min_order_amount.message}</p>}
-                </div>
-              </div>
-            )}
+            <div>
+              <label className="form-label" htmlFor="address">Physical Address</label>
+              <textarea
+                id="address"
+                rows={2}
+                className="form-input"
+                placeholder="Dalsingsarai-Samastipur Road, Dalsingsarai, Bihar"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="form-label" htmlFor="maps-url">Google Maps URL</label>
+              <input
+                id="maps-url"
+                type="url"
+                className="form-input text-xs font-mono"
+                placeholder="https://maps.google.com/..."
+                value={googleMapsUrl}
+                onChange={(e) => setGoogleMapsUrl(e.target.value)}
+              />
+            </div>
           </div>
         </section>
 
@@ -201,46 +215,84 @@ export default function AdminSettingsPage() {
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label className="form-label">Instagram URL</label>
+              <label className="form-label" htmlFor="instagram">Instagram URL</label>
               <input
+                id="instagram"
                 type="url"
-                className="form-input"
+                className="form-input text-xs font-mono"
                 placeholder="https://instagram.com/..."
-                {...register('instagram_url')}
+                value={instagramUrl}
+                onChange={(e) => setInstagramUrl(e.target.value)}
               />
-              {errors.instagram_url && <p className="form-error">{errors.instagram_url.message}</p>}
             </div>
             
             <div>
-              <label className="form-label">Facebook URL</label>
+              <label className="form-label" htmlFor="facebook">Facebook URL</label>
               <input
+                id="facebook"
                 type="url"
-                className="form-input"
+                className="form-input text-xs font-mono"
                 placeholder="https://facebook.com/..."
-                {...register('facebook_url')}
+                value={facebookUrl}
+                onChange={(e) => setFacebookUrl(e.target.value)}
               />
-              {errors.facebook_url && <p className="form-error">{errors.facebook_url.message}</p>}
             </div>
           </div>
         </section>
 
+        {/* Delivery Options */}
+        <section className="card p-6">
+          <h2 className="text-lg font-bold text-warm-900 mb-6 border-b border-border pb-2">Delivery Settings</h2>
+
+          <div className="space-y-5">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={deliveryEnabled}
+                onChange={(e) => setDeliveryEnabled(e.target.checked)}
+                className="w-5 h-5 text-brand rounded border-border"
+              />
+              <span className="text-sm font-semibold text-warm-900">Enable Home Delivery</span>
+            </label>
+
+            {deliveryEnabled && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
+                <div>
+                  <label className="form-label" htmlFor="delivery-fee">Delivery Fee (₹ INR)</label>
+                  <input
+                    id="delivery-fee"
+                    type="number"
+                    min="0"
+                    className="form-input"
+                    value={deliveryFee}
+                    onChange={(e) => setDeliveryFee(Number(e.target.value))}
+                  />
+                </div>
+                <div>
+                  <label className="form-label" htmlFor="min-order">Minimum Order Amount (₹ INR)</label>
+                  <input
+                    id="min-order"
+                    type="number"
+                    min="0"
+                    className="form-input"
+                    value={minOrderAmount}
+                    onChange={(e) => setMinOrderAmount(Number(e.target.value))}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Save Button */}
         <div className="flex justify-end pt-4">
           <button
             type="submit"
             disabled={isSubmitting}
-            className="btn btn-primary shadow-brand px-8 w-full sm:w-auto h-12 sm:h-auto"
+            className="btn btn-primary btn-lg shadow-brand min-w-[160px]"
           >
-            {isSubmitting ? (
-              <span className="flex items-center gap-2">
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Saving...
-              </span>
-            ) : (
-              <span className="flex items-center gap-2">
-                <Save size={16} />
-                Save Changes
-              </span>
-            )}
+            <Save size={18} />
+            {isSubmitting ? 'Saving…' : 'Save Settings'}
           </button>
         </div>
       </form>

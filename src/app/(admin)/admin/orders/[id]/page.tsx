@@ -1,14 +1,13 @@
 'use client'
 
-import { useState } from 'react'
-import { use } from 'react'
+import { useState, useEffect, use } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, CheckCircle2, Clock, PackageCheck, XCircle, AlertTriangle, User, Phone, Mail, MapPin, CreditCard, StickyNote, Calendar } from 'lucide-react'
-import { mockOrders } from '@/lib/mock-data'
 import { formatPrice, formatDateTime, getOrderStatusLabel, getOrderStatusColor } from '@/lib/utils'
 import { useToast, ToastViewport } from '@/components/admin/Toast'
-import type { OrderStatus } from '@/types'
+import type { Order, OrderStatus } from '@/types'
 import { notFound } from 'next/navigation'
+import { getAdminOrderById } from '@/lib/supabase/admin-actions'
 
 // ----------------------------------------------------------
 // Status action config
@@ -88,11 +87,29 @@ interface PageProps {
 
 export default function AdminOrderDetailPage({ params }: PageProps) {
   const { id } = use(params)
-  const order = mockOrders.find((o) => o.id === id)
+  const [order, setOrder] = useState<Order | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
   const { toasts, toast, removeToast } = useToast()
   const [showCancelInput, setShowCancelInput] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
-  const [localStatus, setLocalStatus] = useState<OrderStatus | undefined>(order?.status)
+  const [localStatus, setLocalStatus] = useState<OrderStatus | undefined>(undefined)
+
+  useEffect(() => {
+    async function loadOrder() {
+      setIsLoading(true)
+      const data = await getAdminOrderById(id)
+      setOrder(data)
+      if (data) {
+        setLocalStatus(data.status)
+      }
+      setIsLoading(false)
+    }
+    loadOrder()
+  }, [id])
+
+  if (isLoading) {
+    return <div className="p-8 text-center text-warm-500">Loading order details…</div>
+  }
 
   if (!order) {
     notFound()
