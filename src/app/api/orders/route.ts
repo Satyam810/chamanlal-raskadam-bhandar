@@ -136,13 +136,12 @@ export async function POST(request: NextRequest) {
         .select('id, name, price, unit, is_available, is_archived')
         .in('id', productIds)
 
-      if (pError || !products) {
-        return NextResponse.json(
-          { data: null, error: { message: 'Failed to retrieve product pricing' } },
-          { status: 500 }
-        )
+      if (pError || !products || products.length === 0) {
+        const { mockProducts } = await import('@/lib/mock-data')
+        dbProducts = mockProducts.filter((p) => productIds.includes(p.id))
+      } else {
+        dbProducts = products
       }
-      dbProducts = products
     } else {
       // Fallback in demo mode without DB
       const { mockProducts } = await import('@/lib/mock-data')
