@@ -36,9 +36,9 @@ export async function middleware(request: NextRequest) {
 
   // Protect admin routes
   const isAdminRoute = request.nextUrl.pathname.startsWith('/admin')
-  const isAuthRoute = request.nextUrl.pathname.startsWith('/admin/login')
+  const isAdminAuthRoute = request.nextUrl.pathname.startsWith('/admin/login')
 
-  if (isAdminRoute && !isAuthRoute) {
+  if (isAdminRoute && !isAdminAuthRoute) {
     if (!user) {
       const loginUrl = new URL('/admin/login', request.url)
       loginUrl.searchParams.set('redirect', request.nextUrl.pathname)
@@ -60,8 +60,8 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Redirect authenticated admin users away from login
-  if (isAuthRoute && user) {
+  // Redirect authenticated admin users away from admin login
+  if (isAdminAuthRoute && user) {
     const { data: profile } = await supabase
       .from('profiles')
       .select('role')
@@ -72,6 +72,26 @@ export async function middleware(request: NextRequest) {
     if (role === 'owner' || role === 'manager' || role === 'staff') {
       return NextResponse.redirect(new URL('/admin', request.url))
     }
+  }
+
+  // Protect customer account routes
+  const isCustomerAccountRoute =
+    request.nextUrl.pathname.startsWith('/account') &&
+    !request.nextUrl.pathname.startsWith('/account/login') &&
+    !request.nextUrl.pathname.startsWith('/account/register')
+
+  const isCustomerAuthRoute =
+    request.nextUrl.pathname === '/account/login' ||
+    request.nextUrl.pathname === '/account/register'
+
+  if (isCustomerAccountRoute && !user) {
+    const loginUrl = new URL('/account/login', request.url)
+    loginUrl.searchParams.set('redirect', request.nextUrl.pathname)
+    return NextResponse.redirect(loginUrl)
+  }
+
+  if (isCustomerAuthRoute && user) {
+    return NextResponse.redirect(new URL('/account', request.url))
   }
 
   return supabaseResponse

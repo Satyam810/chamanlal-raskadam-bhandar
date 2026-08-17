@@ -58,8 +58,28 @@ export default function CheckoutPage() {
             }
           }
         }
+
+        // Prefill logged-in customer info if available
+        const { createClient } = await import('@/lib/supabase/client')
+        const supabase = createClient()
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+
+        if (user) {
+          if (user.email) setValue('customer_email', user.email)
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', user.id)
+            .maybeSingle()
+
+          if (profile?.full_name) setValue('customer_name', profile.full_name)
+          if (profile?.phone) setValue('customer_phone', profile.phone)
+          if (profile?.address) setValue('delivery_address', profile.address)
+        }
       } catch (err) {
-        console.error('Failed to load settings:', err)
+        console.error('Failed to load settings or profile:', err)
       }
     }
     loadSettings()

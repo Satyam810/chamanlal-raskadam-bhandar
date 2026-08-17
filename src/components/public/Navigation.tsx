@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ShoppingBag, Menu, X } from 'lucide-react'
+import { ShoppingBag, Menu, X, User } from 'lucide-react'
 import { useCartStore } from '@/store/cart'
 import { cn } from '@/lib/utils'
 
@@ -230,13 +230,17 @@ function MobileDrawer({ isOpen, onClose, pathname }: MobileDrawerProps) {
           })}
         </nav>
 
-        {/* Drawer cart CTA */}
+        {/* Drawer cart & account CTAs */}
         <div
-          className="px-4 py-5 shrink-0"
+          className="px-4 py-4 shrink-0 space-y-2"
           style={{ borderTop: '1px solid var(--color-border)' }}
         >
-          <Link href="/cart" onClick={onClose} className="btn btn-primary w-full gap-2">
-            <ShoppingBag size={18} strokeWidth={2} />
+          <Link href="/account" onClick={onClose} className="btn btn-secondary w-full gap-2 text-sm">
+            <User size={16} strokeWidth={2} />
+            My Account & Orders
+          </Link>
+          <Link href="/cart" onClick={onClose} className="btn btn-primary w-full gap-2 text-sm shadow-brand">
+            <ShoppingBag size={16} strokeWidth={2} />
             View Cart
           </Link>
         </div>
@@ -258,7 +262,8 @@ export default function Navigation() {
 
   // Detect scroll for sticky header styling
   const handleScroll = useCallback(() => {
-    setScrolled(window.scrollY > 8)
+    const isScrolled = window.scrollY > 20
+    setScrolled(isScrolled)
   }, [])
 
   useEffect(() => {
@@ -278,22 +283,15 @@ export default function Navigation() {
 
   return (
     <>
-      {/* Skip to main content – screen reader / keyboard accessibility */}
+      {/* ── Accessibility: Skip to main content link ── */}
       <a
         href="#main-content"
-        className="skip-link"
+        className="skip-link sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-brand focus:font-semibold focus:rounded-md focus:shadow-lg"
         style={{
-          position: 'absolute',
-          left: '1rem',
-          top: '1rem',
+          backgroundColor: 'var(--color-surface)',
+          color: 'var(--color-brand)',
+          border: '2px solid var(--color-brand)',
           zIndex: 9999,
-          padding: '0.75rem 1.5rem',
-          backgroundColor: 'var(--color-brand)',
-          color: 'white',
-          borderRadius: 'var(--radius-md)',
-          fontWeight: 600,
-          transform: 'translateY(-150%)',
-          transition: 'transform var(--transition-fast)',
         }}
       >
         Skip to main content
@@ -335,7 +333,19 @@ export default function Navigation() {
           <DesktopNav pathname={pathname} />
 
           {/* Right-side actions */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
+            <Link
+              href="/account"
+              aria-label="My Account"
+              className={cn(
+                'btn btn-ghost btn-icon hidden sm:flex items-center justify-center',
+                pathname.startsWith('/account') && 'text-brand bg-saffron-50'
+              )}
+              style={{ color: pathname.startsWith('/account') ? 'var(--color-brand)' : 'var(--color-warm-700)', minWidth: '44px', minHeight: '44px' }}
+            >
+              <User size={20} strokeWidth={1.75} />
+            </Link>
+
             <CartButton />
 
             {/* Hamburger – mobile only */}
