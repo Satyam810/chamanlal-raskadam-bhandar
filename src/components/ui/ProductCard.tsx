@@ -194,7 +194,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
 
   return (
     <Link
-      href={`/menu/${product.slug}`}
+      href={`/product/${product.slug}`}
       className={cn('card card-hover flex flex-col h-full', className)}
       style={{ textDecoration: 'none' }}
       aria-label={product.name}

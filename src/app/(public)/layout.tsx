@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import Navigation from '@/components/public/Navigation'
 import Footer from '@/components/public/Footer'
 import { ToastProvider } from '@/components/ui/Toast'
-import { mockBusinessSettings } from '@/lib/mock-data'
+import { getBusinessSettings } from '@/lib/supabase/queries'
 
 export const metadata: Metadata = {
   title: {
@@ -18,9 +18,8 @@ interface PublicLayoutProps {
   children: React.ReactNode
 }
 
-export default function PublicLayout({ children }: PublicLayoutProps) {
-  // Phase 1: use mock data. Phase 2: replace with Supabase fetch.
-  const businessSettings = mockBusinessSettings
+export default async function PublicLayout({ children }: PublicLayoutProps) {
+  const businessSettings = await getBusinessSettings()
 
   return (
     <ToastProvider>

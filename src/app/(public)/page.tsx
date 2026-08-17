@@ -5,11 +5,12 @@ import Link from 'next/link'
 import { MapPin, Clock, Phone, ChevronRight, Star, Sunrise, BookOpen, Leaf } from 'lucide-react'
 import ProductCard from '@/components/ui/ProductCard'
 import {
-  mockBusinessSettings,
-  mockFeaturedProducts,
-  mockBusinessHours,
-} from '@/lib/mock-data'
+  getBusinessSettings,
+  getFeaturedProducts,
+  getBusinessHours,
+} from '@/lib/supabase/queries'
 import { getDayName } from '@/lib/utils'
+import type { BusinessHour } from '@/types'
 
 export const metadata: Metadata = {
   title: 'Chamanlal Raskadam Bhandar — 60+ Years of Heritage in Dalsingsarai',
@@ -23,9 +24,9 @@ export const metadata: Metadata = {
   },
 }
 
-// Derive hours display from mockBusinessHours
-function getHoursDisplay(): string {
-  const openDays = mockBusinessHours.filter((h) => h.is_open)
+// Derive hours display from businessHours
+function getHoursDisplay(hours: BusinessHour[]): string {
+  const openDays = hours.filter((h) => h.is_open)
   if (openDays.length === 0) return 'Hours not available'
 
   const first = openDays[0]!
@@ -53,10 +54,14 @@ function formatHour(time: string): string {
   return m === 0 ? `${displayH} ${suffix}` : `${displayH}:${mStr} ${suffix}`
 }
 
-export default function HomePage() {
-  const hoursDisplay = getHoursDisplay()
-  const address = mockBusinessSettings.address ?? 'Dalsingsarai, Bihar'
-  const contact = mockBusinessSettings.mobile ?? mockBusinessSettings.whatsapp
+export default async function HomePage() {
+  const businessSettings = await getBusinessSettings()
+  const businessHours = await getBusinessHours()
+  const featuredProducts = await getFeaturedProducts()
+
+  const hoursDisplay = getHoursDisplay(businessHours)
+  const address = businessSettings.address ?? 'Dalsingsarai, Bihar'
+  const contact = businessSettings.mobile ?? businessSettings.whatsapp
 
   return (
     <div className="page-enter">
@@ -313,7 +318,7 @@ export default function HomePage() {
               gap: '1.5rem',
             }}
           >
-            {mockFeaturedProducts.map((product) => (
+            {featuredProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
@@ -497,9 +502,9 @@ export default function HomePage() {
                 >
                   {address}
                 </div>
-                {mockBusinessSettings.google_maps_url && (
+                {businessSettings.google_maps_url && (
                   <a
-                    href={mockBusinessSettings.google_maps_url}
+                    href={businessSettings.google_maps_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{

@@ -1,6 +1,6 @@
 import { Metadata } from 'next'
 import { MapPin, Phone, MessageCircle, Clock, ChevronRight } from 'lucide-react'
-import { mockBusinessSettings, mockBusinessHours } from '@/lib/mock-data'
+import { getBusinessSettings, getBusinessHours } from '@/lib/supabase/queries'
 import { getWhatsAppUrl, getDayName } from '@/lib/utils'
 
 export const metadata: Metadata = {
@@ -8,11 +8,16 @@ export const metadata: Metadata = {
   description: 'Find our location in Dalsingsarai, Bihar, or get in touch with us to place an order.',
 }
 
-export default function ContactPage() {
-  const address = mockBusinessSettings.address
-  const mapsUrl = mockBusinessSettings.google_maps_url
-  const phone = mockBusinessSettings.mobile
-  const whatsapp = mockBusinessSettings.whatsapp
+export default async function ContactPage() {
+  const [businessSettings, businessHours] = await Promise.all([
+    getBusinessSettings(),
+    getBusinessHours(),
+  ])
+
+  const address = businessSettings.address
+  const mapsUrl = businessSettings.google_maps_url
+  const phone = businessSettings.mobile
+  const whatsapp = businessSettings.whatsapp
 
   return (
     <main className="page-enter" id="main-content">
@@ -105,7 +110,7 @@ export default function ContactPage() {
                 </div>
                 
                 <ul className="space-y-4">
-                  {mockBusinessHours.map((hour) => {
+                  {businessHours.map((hour) => {
                     const isToday = new Date().getDay() === hour.day_of_week
                     return (
                       <li
@@ -125,10 +130,10 @@ export default function ContactPage() {
                   })}
                 </ul>
 
-                {mockBusinessSettings.shop_status !== 'open' && (
+                {businessSettings.shop_status !== 'open' && (
                   <div className="mt-8 p-4 bg-orange-50 rounded-lg border border-brand/30 text-sm leading-relaxed">
                     <span className="text-brand font-semibold block mb-1">Store Notice:</span>
-                    <span className="text-warm-800">{mockBusinessSettings.closure_message || 'We are currently not accepting new orders.'}</span>
+                    <span className="text-warm-800">{businessSettings.closure_message || 'We are currently not accepting new orders.'}</span>
                   </div>
                 )}
               </div>
@@ -140,3 +145,4 @@ export default function ContactPage() {
     </main>
   )
 }
+
