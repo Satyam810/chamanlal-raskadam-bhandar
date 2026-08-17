@@ -939,3 +939,55 @@ export async function uploadProductImageAction(formData: FormData) {
 
   return { success: true, url: publicUrlData.publicUrl }
 }
+
+export async function updateAdminOrderStatusAction(
+  id: string,
+  status: string,
+  cancelled_reason?: string
+) {
+  const { authorized, user } = await verifyAdminAuth()
+  if (!authorized) {
+    return { success: false, error: 'Unauthorized' }
+  }
+
+  const client = getAdminClient()
+  if (!client) {
+    return { success: true, message: 'Status updated in demo mode' }
+  }
+
+  const { data: currentOrder } = await client
+    .from('orders')
+    .select('status')
+    .eq('id', id)
+    .single()
+
+  const updatePayload: Record<string, any> = {
+    status,
+    updated_at: new Date().toISOString(),
+  }
+
+  if (status === 'confirmed') {
+    updatePayload.confirmed_at = new Date().toISOString()
+  } else if (status === 'completed') {
+    updatePayload.completed_at = new Date().toISOString()
+  } else if (status === 'cancelled') {
+    updatePayload.cancelled_reason = cancelled_reason?.trim() || null
+  }
+
+  const { error } = await client.from('orders').update(updatePayload).eq('id', id)
+
+  if (error) {
+    return { success: false, error: error.message }
+  }
+
+  await logActivity('order.status_changed', 'order', id, {
+    old_status: currentOrder?.status,
+    new_status: status,
+    cancelled_reason,
+  })
+
+  revalidatePath('/admin/orders')
+  revalidatePath(`/admin/orders/${id}`)
+  revalidatePath('/admin')
+  return { success: true }
+}

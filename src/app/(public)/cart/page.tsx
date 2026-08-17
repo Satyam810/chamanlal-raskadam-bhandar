@@ -8,16 +8,29 @@ import { Trash2, ArrowRight, ArrowLeft, Plus, Minus, ShoppingBag } from 'lucide-
 
 import { useCartStore } from '@/store/cart'
 import { formatPrice } from '@/lib/utils'
-import { mockBusinessSettings } from '@/lib/mock-data'
+import type { BusinessSettings } from '@/types'
 
 export default function CartPage() {
   const router = useRouter()
   const { items, updateQuantity, removeItem, getTotal, getItemCount, hasUnavailablePrices } = useCartStore()
+  const [settings, setSettings] = useState<BusinessSettings | null>(null)
   const [mounted, setMounted] = useState(false)
 
   // Prevent hydration mismatch for local storage state
   useEffect(() => {
     setMounted(true)
+    async function loadSettings() {
+      try {
+        const res = await fetch('/api/settings')
+        if (res.ok) {
+          const data = await res.json()
+          setSettings(data)
+        }
+      } catch (err) {
+        console.error('Failed to load settings:', err)
+      }
+    }
+    loadSettings()
   }, [])
 
   if (!mounted) {
@@ -28,7 +41,8 @@ export default function CartPage() {
     )
   }
 
-  const isClosed = mockBusinessSettings.shop_status === 'closed' || mockBusinessSettings.shop_status === 'temporarily_closed'
+  const isClosed =
+    settings?.shop_status === 'closed' || settings?.shop_status === 'temporarily_closed'
   const hasUnpriced = hasUnavailablePrices()
 
   if (items.length === 0) {
@@ -58,7 +72,7 @@ export default function CartPage() {
           <div>
             <p className="font-semibold text-[0.9375rem] mb-1">The shop is currently closed.</p>
             <p className="text-sm opacity-90">
-              {mockBusinessSettings.closure_message || 'We are not accepting orders at this moment. Please check back later.'}
+              {settings?.closure_message || 'We are not accepting orders at this moment. Please check back later.'}
             </p>
           </div>
         </div>
@@ -216,7 +230,7 @@ export default function CartPage() {
                 <span>Subtotal ({getItemCount()} items)</span>
                 <span className="font-medium text-warm-900">{hasUnpriced ? 'Price on Request' : formatPrice(getTotal())}</span>
               </div>
-              {mockBusinessSettings.delivery_enabled && (
+              {settings?.delivery_enabled && (
                 <div className="flex justify-between items-center">
                   <span>Delivery Fee</span>
                   <span className="italic text-warm-400">Calculated at checkout</span>

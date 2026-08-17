@@ -4,20 +4,21 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft, Check, Package, Truck, Lock } from 'lucide-react'
+import { ArrowLeft, Check, Package, Truck, Lock, AlertCircle } from 'lucide-react'
 import Link from 'next/link'
 
 import { useCartStore } from '@/store/cart'
 import { formatPrice } from '@/lib/utils'
-import { mockBusinessSettings } from '@/lib/mock-data'
 import { checkoutSchema, type CheckoutFormValues } from '@/lib/validations'
 import { useToast } from '@/components/ui/Toast'
+import type { BusinessSettings } from '@/types'
 
 export default function CheckoutPage() {
   const router = useRouter()
   const { items, getTotal, clearCart, hasUnavailablePrices } = useCartStore()
   const { toast } = useToast()
   
+  const [settings, setSettings] = useState<BusinessSettings | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [mounted, setMounted] = useState(false)
 
@@ -25,22 +26,44 @@ export default function CheckoutPage() {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
       fulfillment_type: 'pickup',
-      payment_method: mockBusinessSettings.payment_methods[0] || 'cash',
+      payment_method: 'cash',
     },
   })
 
   const fulfillmentType = watch('fulfillment_type')
-  const deliveryFee = fulfillmentType === 'delivery' ? mockBusinessSettings.delivery_fee : 0
+  const deliveryFee =
+    fulfillmentType === 'delivery' && settings?.delivery_enabled
+      ? settings.delivery_fee
+      : 0
   const subtotal = getTotal()
   const total = subtotal + deliveryFee
 
   useEffect(() => {
     setMounted(true)
+    async function loadSettings() {
+      try {
+        const res = await fetch('/api/settings')
+        if (res.ok) {
+          const data = await res.json()
+          if (data) {
+            setSettings(data)
+            if (data.payment_methods?.length > 0) {
+              setValue('payment_method', data.payment_methods[0])
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load settings:', err)
+      }
+    }
+    loadSettings()
+
     if (mounted) {
       if (items.length === 0) {
         toast({
@@ -52,17 +75,18 @@ export default function CheckoutPage() {
       } else if (hasUnavailablePrices()) {
         toast({
           title: 'Pricing Unavailable',
-          description: 'Cannot checkout with unpriced items in cart.',
+          description: 'Cannot checkout with unpriced ("Price on Request") items in cart.',
           type: 'error',
         })
         router.push('/cart')
       }
     }
-  }, [items.length, mounted, router, toast, hasUnavailablePrices])
+  }, [items.length, mounted, router, toast, hasUnavailablePrices, setValue])
 
   if (!mounted || items.length === 0) return null
 
-  const isClosed = mockBusinessSettings.shop_status === 'closed' || mockBusinessSettings.shop_status === 'temporarily_closed'
+  const isClosed =
+    settings?.shop_status === 'closed' || settings?.shop_status === 'temporarily_closed'
 
   const onSubmit = async (data: CheckoutFormValues) => {
     if (isClosed) {
@@ -224,7 +248,7 @@ export default function CheckoutPage() {
                   <span className="text-sm text-warm-600">Pick up your order from our store directly. Free.</span>
                 </label>
 
-                {mockBusinessSettings.delivery_enabled ? (
+                {settings?.delivery_enabled ? (
                   <label className={`
                     relative flex flex-col p-4 cursor-pointer rounded-xl border-2 transition-all
                     ${fulfillmentType === 'delivery' 
@@ -244,7 +268,7 @@ export default function CheckoutPage() {
                       </span>
                       {fulfillmentType === 'delivery' && <div className="w-4 h-4 rounded-full bg-brand flex items-center justify-center text-white"><Check size={10} strokeWidth={3} /></div>}
                     </div>
-                    <span className="text-sm text-warm-600">Delivered to your address. {formatPrice(mockBusinessSettings.delivery_fee)} fee.</span>
+                    <span className="text-sm text-warm-600">Delivered to your address. {formatPrice(settings.delivery_fee)} fee.</span>
                   </label>
                 ) : (
                   <div className="relative flex flex-col p-4 rounded-xl border-2 border-border/50 bg-cream-50 opacity-60">
@@ -287,7 +311,7 @@ export default function CheckoutPage() {
               <div className="mb-6">
                 <label className="form-label mb-3">Payment Method</label>
                 <div className="space-y-3">
-                  {mockBusinessSettings.payment_methods.map((method) => (
+                  {(settings?.payment_methods || ['cash']).map((method) => (
                     <label key={method} className="flex items-center gap-3 p-3 rounded-lg border border-border cursor-pointer hover:bg-cream-50 transition-colors">
                       <input
                         type="radio"

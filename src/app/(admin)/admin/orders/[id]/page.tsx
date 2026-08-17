@@ -7,7 +7,7 @@ import { formatPrice, formatDateTime, getOrderStatusLabel, getOrderStatusColor }
 import { useToast, ToastViewport } from '@/components/admin/Toast'
 import type { Order, OrderStatus } from '@/types'
 import { notFound } from 'next/navigation'
-import { getAdminOrderById } from '@/lib/supabase/admin-actions'
+import { getAdminOrderById, updateAdminOrderStatusAction } from '@/lib/supabase/admin-actions'
 
 // ----------------------------------------------------------
 // Status action config
@@ -118,25 +118,35 @@ export default function AdminOrderDetailPage({ params }: PageProps) {
 
   const statusActions = getStatusActions(localStatus ?? order.status)
 
-  function handleStatusChange(nextStatus: OrderStatus) {
+  async function handleStatusChange(nextStatus: OrderStatus) {
     setLocalStatus(nextStatus)
-    toast.success(
-      'Status updated (mock)',
-      `Order ${order?.order_number} moved to "${getOrderStatusLabel(nextStatus)}". Connect Supabase in Phase 2 to persist.`
-    )
+    const res = await updateAdminOrderStatusAction(id, nextStatus)
+    if (res.success) {
+      toast.success(
+        'Status updated',
+        `Order ${order?.order_number} moved to "${getOrderStatusLabel(nextStatus)}".`
+      )
+    } else {
+      toast.error('Update Failed', res.error || 'Failed to update order status.')
+    }
   }
 
-  function handleCancel() {
+  async function handleCancel() {
     if (!cancelReason.trim()) {
       toast.error('Reason required', 'Please provide a cancellation reason.')
       return
     }
     setLocalStatus('cancelled')
     setShowCancelInput(false)
-    toast.success(
-      'Order cancelled (mock)',
-      'In Phase 2, this will update the database and notify the customer.'
-    )
+    const res = await updateAdminOrderStatusAction(id, 'cancelled', cancelReason.trim())
+    if (res.success) {
+      toast.success(
+        'Order cancelled',
+        `Order ${order?.order_number} has been cancelled.`
+      )
+    } else {
+      toast.error('Cancellation Failed', res.error || 'Failed to cancel order.')
+    }
   }
 
   const currentStatus = localStatus ?? order.status
