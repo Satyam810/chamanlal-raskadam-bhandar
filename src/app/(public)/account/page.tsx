@@ -29,9 +29,30 @@ export default async function CustomerAccountPage() {
   const recentOrders = orders.slice(0, 3)
 
   const displayName = profile?.full_name || user.email?.split('@')[0] || 'Valued Customer'
+  const isStaffUser = profile?.role && ['owner', 'manager', 'staff'].includes(profile.role)
 
   return (
     <div className="container-main section-padding page-enter max-w-5xl">
+      {/* Role-Aware Staff Banner */}
+      {isStaffUser && (
+        <div className="mb-6 p-4 bg-saffron-50 border border-saffron-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <span className="px-2.5 py-1 bg-brand text-white text-xs font-bold uppercase rounded-md tracking-wider">
+              {profile?.role}
+            </span>
+            <p className="text-sm font-medium text-warm-900">
+              You are signed in with administrative privileges.
+            </p>
+          </div>
+          <Link
+            href="/admin"
+            className="btn btn-primary btn-sm self-start sm:self-auto gap-1.5 shadow-brand text-xs font-semibold"
+          >
+            Go to Admin Dashboard <ArrowRight size={14} />
+          </Link>
+        </div>
+      )}
+
       {/* Header Profile Strip */}
       <div className="bg-surface rounded-2xl border border-border p-6 sm:p-8 mb-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-4 sm:gap-5">

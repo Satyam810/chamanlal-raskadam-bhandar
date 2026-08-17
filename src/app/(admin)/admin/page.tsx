@@ -13,98 +13,49 @@ import {
   Plus,
   Eye,
   Settings,
+  Users,
+  AlertTriangle,
+  ChevronRight,
+  Store,
 } from 'lucide-react'
 import { formatPrice, formatDateTime, getOrderStatusLabel, getOrderStatusColor } from '@/lib/utils'
 import { useToast, ToastViewport } from '@/components/admin/Toast'
-import type { ShopStatus, DashboardStats, Order, BusinessSettings } from '@/types'
+import type { ShopStatus, DashboardStats, Order, BusinessSettings, Product } from '@/types'
 import {
   getAdminDashboardStats,
   getAdminRecentOrders,
   getAdminBusinessSettings,
+  getAdminProducts,
   updateShopStatusAction,
 } from '@/lib/supabase/admin-actions'
-
-// ----------------------------------------------------------
-// Stat card component
-// ----------------------------------------------------------
-
-interface StatCardProps {
-  label: string
-  value: string | number
-  icon: React.ElementType
-  iconColor: string
-  iconBg: string
-}
-
-function StatCard({ label, value, icon: Icon, iconColor, iconBg }: StatCardProps) {
-  return (
-    <div className="card" style={{ padding: '1.25rem' }}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div
-            style={{
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              letterSpacing: '0.05em',
-              textTransform: 'uppercase',
-              color: 'var(--color-text-muted)',
-              marginBottom: '0.5rem',
-            }}
-          >
-            {label}
-          </div>
-          <div
-            style={{
-              fontSize: '2rem',
-              fontWeight: 700,
-              fontFamily: 'var(--font-display)',
-              color: 'var(--color-warm-dark)',
-              lineHeight: 1,
-            }}
-          >
-            {value}
-          </div>
-        </div>
-        <div
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 'var(--radius-md)',
-            background: iconBg,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-          }}
-        >
-          <Icon size={20} style={{ color: iconColor }} />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ----------------------------------------------------------
-// Dashboard page
-// ----------------------------------------------------------
 
 export default function AdminDashboardPage() {
   const { toasts, toast, removeToast } = useToast()
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [recentOrders, setRecentOrders] = useState<Order[]>([])
   const [settings, setSettings] = useState<BusinessSettings | null>(null)
+  const [products, setProducts] = useState<Product[]>([])
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
     async function loadData() {
-      const [s, o, b] = await Promise.all([
-        getAdminDashboardStats(),
-        getAdminRecentOrders(5),
-        getAdminBusinessSettings(),
-      ])
-      setStats(s)
-      setRecentOrders(o)
-      setSettings(b)
+      try {
+        const [s, o, b, p] = await Promise.all([
+          getAdminDashboardStats(),
+          getAdminRecentOrders(6),
+          getAdminBusinessSettings(),
+          getAdminProducts(),
+        ])
+        setStats(s)
+        setRecentOrders(o)
+        setSettings(b)
+        setProducts(p)
+      } catch (err) {
+        console.error('Failed to load dashboard data:', err)
+      } finally {
+        setIsLoading(false)
+      }
     }
     loadData()
   }, [])
@@ -117,8 +68,8 @@ export default function AdminDashboardPage() {
         setSettings({ ...settings, shop_status: status })
       }
       toast.success(
-        'Status updated',
-        `Shop status set to "${status.replace('_', ' ')}".`
+        'Store Status Updated',
+        `Shop status changed to "${status.replace('_', ' ').toUpperCase()}".`
       )
     } else {
       toast.error('Update Failed', res.error || 'Could not update status.')
@@ -127,78 +78,40 @@ export default function AdminDashboardPage() {
   }
 
   const shop_status = settings?.shop_status ?? 'open'
-
-  const statCards = [
-    {
-      label: "Today's Orders",
-      value: stats ? stats.today_orders : '—',
-      icon: ShoppingBag,
-      iconColor: 'hsl(210, 80%, 30%)',
-      iconBg: 'hsl(210, 90%, 93%)',
-    },
-    {
-      label: 'New Orders',
-      value: stats ? stats.new_orders : '—',
-      icon: Star,
-      iconColor: 'hsl(30, 90%, 32%)',
-      iconBg: 'hsl(38, 92%, 92%)',
-    },
-    {
-      label: 'Preparing',
-      value: stats ? stats.preparing_orders : '—',
-      icon: Clock,
-      iconColor: 'hsl(280, 60%, 32%)',
-      iconBg: 'hsl(280, 72%, 93%)',
-    },
-    {
-      label: 'Ready',
-      value: stats ? stats.ready_orders : '—',
-      icon: PackageCheck,
-      iconColor: 'hsl(142, 60%, 26%)',
-      iconBg: 'hsl(142, 72%, 92%)',
-    },
-    {
-      label: 'Completed Today',
-      value: stats ? stats.completed_today : '—',
-      icon: CheckCircle2,
-      iconColor: 'hsl(142, 50%, 24%)',
-      iconBg: 'hsl(142, 60%, 92%)',
-    },
-    {
-      label: "Today's Revenue",
-      value: stats ? formatPrice(stats.today_revenue) : '—',
-      icon: TrendingUp,
-      iconColor: 'hsl(30, 88%, 38%)',
-      iconBg: 'var(--color-saffron-100)',
-    },
-  ]
+  const unavailableProducts = products.filter((p) => !p.is_available && !p.is_archived)
+  const unpricedProducts = products.filter((p) => p.price === null && !p.is_archived)
 
   return (
-    <div className="page-enter" style={{ padding: '1.5rem' }}>
-      {/* Stats grid */}
-      <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', marginBottom: '1.5rem' }}>
-        {statCards.map((card) => (
-          <StatCard key={card.label} {...card} />
-        ))}
-      </div>
+    <div className="space-y-6 page-enter p-4 sm:p-6 max-w-7xl mx-auto">
+      {/* ── Top Header Banner & Shop Status ── */}
+      <div className="bg-surface rounded-2xl border border-border p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-brand">
+              Operations Center
+            </span>
+            <span className="text-xs text-warm-400">·</span>
+            <span className="text-xs text-warm-500 font-medium">
+              {new Date().toLocaleDateString('en-IN', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              })}
+            </span>
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl text-warm-900 font-bold mt-1">
+            {settings?.shop_name || 'Chamanlal Raskadam'} Dashboard
+          </h1>
+          <p className="text-warm-500 text-xs sm:text-sm mt-0.5">
+            Real-time daily orders, live fulfillment pipeline, and store operations.
+          </p>
+        </div>
 
-      <div className="grid gap-6" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
-        {/* Shop Status Control */}
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <h2
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '1.0625rem',
-              marginBottom: '1rem',
-              color: 'var(--color-warm-dark)',
-            }}
-          >
-            Shop Status
-          </h2>
-
-          {/* Current status */}
-          <div className="flex items-center gap-3 mb-4">
-            <span style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>Current:</span>
+        {/* Live Shop Status Switch */}
+        <div className="bg-cream-50/80 p-3 rounded-xl border border-border flex flex-col sm:flex-row items-start sm:items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-warm-600">Store Status:</span>
             <span
               className={`badge ${
                 shop_status === 'open'
@@ -208,149 +121,299 @@ export default function AdminDashboardPage() {
                   : 'shop-closed'
               }`}
             >
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />
+              <span className="w-2 h-2 rounded-full bg-current shrink-0" />
               {shop_status === 'open'
-                ? 'Open'
+                ? 'OPEN FOR ORDERS'
                 : shop_status === 'temporarily_closed'
-                ? 'Temporarily Closed'
-                : 'Closed'}
+                ? 'TEMP CLOSED'
+                : 'CLOSED'}
             </span>
           </div>
 
-          {/* Status buttons */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center gap-1.5 w-full sm:w-auto">
             <button
-              disabled={isUpdatingStatus}
-              className="btn btn-sm"
-              style={{ background: 'hsl(142, 60%, 92%)', color: 'hsl(142, 60%, 26%)', border: 'none' }}
+              disabled={isUpdatingStatus || shop_status === 'open'}
               onClick={() => handleShopStatus('open')}
+              className={`btn btn-sm text-xs font-bold flex-1 sm:flex-initial ${
+                shop_status === 'open'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200'
+              }`}
             >
-              <CheckCircle2 size={14} />
-              Open Shop
+              Open
             </button>
             <button
-              disabled={isUpdatingStatus}
-              className="btn btn-sm"
-              style={{ background: 'hsl(38, 92%, 92%)', color: 'hsl(30, 90%, 30%)', border: 'none' }}
+              disabled={isUpdatingStatus || shop_status === 'temporarily_closed'}
               onClick={() => handleShopStatus('temporarily_closed')}
+              className={`btn btn-sm text-xs font-bold flex-1 sm:flex-initial ${
+                shop_status === 'temporarily_closed'
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : 'bg-white hover:bg-amber-50 text-amber-800 border border-amber-200'
+              }`}
             >
-              <Clock size={14} />
-              Temp Close
+              Pause
             </button>
             <button
-              disabled={isUpdatingStatus}
-              className="btn btn-sm"
-              style={{ background: 'hsl(0, 80%, 94%)', color: 'hsl(0, 72%, 38%)', border: 'none' }}
+              disabled={isUpdatingStatus || shop_status === 'closed'}
               onClick={() => handleShopStatus('closed')}
+              className={`btn btn-sm text-xs font-bold flex-1 sm:flex-initial ${
+                shop_status === 'closed'
+                  ? 'bg-red-600 text-white shadow-xs'
+                  : 'bg-white hover:bg-red-50 text-red-800 border border-red-200'
+              }`}
             >
-              <XCircle size={14} />
-              Close Shop
+              Close
             </button>
-          </div>
-
-          <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '0.875rem' }}>
-            Status changes reflect immediately across public menu and checkout.
-          </p>
-        </div>
-
-        {/* Quick Actions */}
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <h2
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '1.0625rem',
-              marginBottom: '1rem',
-              color: 'var(--color-warm-dark)',
-            }}
-          >
-            Quick Actions
-          </h2>
-          <div className="flex flex-col gap-2">
-            <Link href="/admin/products/new" className="btn btn-primary btn-sm">
-              <Plus size={16} />
-              Add Product
-            </Link>
-            <Link href="/admin/orders" className="btn btn-secondary btn-sm">
-              <Eye size={16} />
-              View Orders
-            </Link>
-            <Link href="/admin/settings" className="btn btn-ghost btn-sm">
-              <Settings size={16} />
-              Business Settings
-            </Link>
           </div>
         </div>
       </div>
 
-      {/* Recent Orders */}
-      <div className="card" style={{ marginTop: '1.5rem' }}>
-        <div
-          style={{
-            padding: '1rem 1.25rem',
-            borderBottom: '1px solid var(--color-border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
+      {/* ── Key Operational Metrics ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4">
+        {/* Today's Revenue */}
+        <div className="col-span-2 bg-gradient-to-br from-brand to-brand-dark text-white rounded-2xl p-5 shadow-brand flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-saffron-100">
+              Today&apos;s Revenue
+            </span>
+            <TrendingUp size={20} className="text-saffron-200" />
+          </div>
+          <div className="my-2">
+            <span className="font-display text-3xl sm:text-4xl font-bold tracking-tight">
+              {stats ? formatPrice(stats.today_revenue) : '—'}
+            </span>
+          </div>
+          <span className="text-[11px] text-saffron-100/90 font-medium">
+            From completed & active customer orders today
+          </span>
+        </div>
+
+        {/* Today's Orders */}
+        <div className="bg-surface rounded-2xl border border-border p-4 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-warm-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-warm-500">
+              Today Orders
+            </span>
+            <ShoppingBag size={18} className="text-blue-600" />
+          </div>
+          <span className="font-display text-2xl sm:text-3xl font-bold text-warm-900 my-1">
+            {stats ? stats.today_orders : '—'}
+          </span>
+          <span className="text-[10px] text-warm-400">Total received</span>
+        </div>
+
+        {/* New / Action Required */}
+        <div className="bg-surface rounded-2xl border border-border p-4 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600">
+              New Orders
+            </span>
+            <Star size={18} className="text-amber-500" />
+          </div>
+          <span className="font-display text-2xl sm:text-3xl font-bold text-amber-600 my-1">
+            {stats ? stats.new_orders : '—'}
+          </span>
+          <span className="text-[10px] text-amber-700/80 font-medium">Needs confirmation</span>
+        </div>
+
+        {/* Preparing */}
+        <div className="bg-surface rounded-2xl border border-border p-4 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-warm-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-purple-600">
+              Preparing
+            </span>
+            <Clock size={18} className="text-purple-500" />
+          </div>
+          <span className="font-display text-2xl sm:text-3xl font-bold text-purple-700 my-1">
+            {stats ? stats.preparing_orders : '—'}
+          </span>
+          <span className="text-[10px] text-purple-600/80 font-medium">In kitchen</span>
+        </div>
+
+        {/* Ready / Delivery */}
+        <div className="bg-surface rounded-2xl border border-border p-4 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-warm-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">
+              Ready
+            </span>
+            <PackageCheck size={18} className="text-emerald-500" />
+          </div>
+          <span className="font-display text-2xl sm:text-3xl font-bold text-emerald-700 my-1">
+            {stats ? stats.ready_orders : '—'}
+          </span>
+          <span className="text-[10px] text-emerald-600/80 font-medium">For pickup/dispatch</span>
+        </div>
+      </div>
+
+      {/* ── Catalog / Stock Alerts Strip (if any) ── */}
+      {(unavailableProducts.length > 0 || unpricedProducts.length > 0) && (
+        <div className="p-4 bg-amber-50/80 border border-amber-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-900 text-xs">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle size={18} className="text-amber-600 shrink-0" />
+            <div>
+              <span className="font-bold">Catalog Attention: </span>
+              {unavailableProducts.length > 0 && (
+                <span>{unavailableProducts.length} product(s) marked out of stock. </span>
+              )}
+              {unpricedProducts.length > 0 && (
+                <span>{unpricedProducts.length} product(s) awaiting price configuration.</span>
+              )}
+            </div>
+          </div>
+          <Link
+            href="/admin/products"
+            className="btn btn-secondary btn-sm text-xs font-semibold self-start sm:self-auto bg-white"
+          >
+            Manage Products
+          </Link>
+        </div>
+      )}
+
+      {/* ── Quick Actions Grid ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+        <Link
+          href="/admin/orders"
+          className="bg-surface hover:border-brand border border-border rounded-xl p-4 transition-all group shadow-xs flex items-center justify-between"
         >
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.0625rem', color: 'var(--color-warm-dark)' }}>
-            Recent Orders
-          </h2>
-          <Link href="/admin/orders" className="btn btn-ghost btn-sm">
-            View All
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-cream-100 text-brand flex items-center justify-center shrink-0">
+              <ShoppingBag size={20} />
+            </div>
+            <div>
+              <span className="font-bold text-warm-900 text-sm block group-hover:text-brand transition-colors">
+                All Orders
+              </span>
+              <span className="text-[11px] text-warm-400">View & fulfill</span>
+            </div>
+          </div>
+          <ChevronRight size={16} className="text-warm-400 group-hover:translate-x-0.5 transition-transform" />
+        </Link>
+
+        <Link
+          href="/admin/products/new"
+          className="bg-surface hover:border-brand border border-border rounded-xl p-4 transition-all group shadow-xs flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-cream-100 text-brand flex items-center justify-center shrink-0">
+              <Plus size={20} />
+            </div>
+            <div>
+              <span className="font-bold text-warm-900 text-sm block group-hover:text-brand transition-colors">
+                Add Sweet
+              </span>
+              <span className="text-[11px] text-warm-400">New menu item</span>
+            </div>
+          </div>
+          <ChevronRight size={16} className="text-warm-400 group-hover:translate-x-0.5 transition-transform" />
+        </Link>
+
+        <Link
+          href="/admin/customers"
+          className="bg-surface hover:border-brand border border-border rounded-xl p-4 transition-all group shadow-xs flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-cream-100 text-brand flex items-center justify-center shrink-0">
+              <Users size={20} />
+            </div>
+            <div>
+              <span className="font-bold text-warm-900 text-sm block group-hover:text-brand transition-colors">
+                Customers
+              </span>
+              <span className="text-[11px] text-warm-400">Accounts & records</span>
+            </div>
+          </div>
+          <ChevronRight size={16} className="text-warm-400 group-hover:translate-x-0.5 transition-transform" />
+        </Link>
+
+        <Link
+          href="/admin/settings"
+          className="bg-surface hover:border-brand border border-border rounded-xl p-4 transition-all group shadow-xs flex items-center justify-between"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-cream-100 text-brand flex items-center justify-center shrink-0">
+              <Settings size={20} />
+            </div>
+            <div>
+              <span className="font-bold text-warm-900 text-sm block group-hover:text-brand transition-colors">
+                Shop Info
+              </span>
+              <span className="text-[11px] text-warm-400">Timings & contact</span>
+            </div>
+          </div>
+          <ChevronRight size={16} className="text-warm-400 group-hover:translate-x-0.5 transition-transform" />
+        </Link>
+      </div>
+
+      {/* ── Recent Live Orders Table ── */}
+      <div className="bg-surface rounded-2xl border border-border overflow-hidden shadow-sm">
+        <div className="p-5 sm:p-6 border-b border-border bg-cream-50/50 flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-lg font-bold text-warm-900">Recent Customer Orders</h2>
+            <p className="text-warm-500 text-xs">Latest customer orders needing confirmation and dispatch</p>
+          </div>
+          <Link
+            href="/admin/orders"
+            className="text-xs font-semibold text-brand hover:text-brand-dark transition-colors inline-flex items-center gap-1"
+          >
+            View All Orders <ChevronRight size={14} />
           </Link>
         </div>
 
         {recentOrders.length === 0 ? (
-          <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--color-text-muted)' }}>
-            <ShoppingBag size={36} style={{ margin: '0 auto 1rem', opacity: 0.3 }} />
-            <p style={{ fontWeight: 500 }}>No orders yet</p>
-            <p style={{ fontSize: '0.875rem', marginTop: 4 }}>
-              Orders from customers will appear here.
+          <div className="p-12 text-center">
+            <ShoppingBag size={32} className="text-warm-400 mx-auto mb-2 opacity-50" />
+            <p className="text-sm font-bold text-warm-900">No orders received yet</p>
+            <p className="text-xs text-warm-500 mt-1">
+              Customer orders placed from the storefront will appear here instantly.
             </p>
           </div>
         ) : (
-          <div className="table-wrapper" style={{ border: 'none', borderRadius: 0 }}>
-            <table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr>
-                  <th>Order #</th>
-                  <th>Customer</th>
-                  <th>Fulfillment</th>
-                  <th>Status</th>
-                  <th>Placed At</th>
-                  <th></th>
+                <tr className="border-b border-border bg-cream-50/30 text-[11px] font-bold uppercase tracking-wider text-warm-500">
+                  <th className="py-3.5 px-4 sm:px-6">Order #</th>
+                  <th className="py-3.5 px-4">Customer</th>
+                  <th className="py-3.5 px-4">Type</th>
+                  <th className="py-3.5 px-4">Status</th>
+                  <th className="py-3.5 px-4 text-right">Total</th>
+                  <th className="py-3.5 px-4">Placed At</th>
+                  <th className="py-3.5 px-4 sm:px-6 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border">
                 {recentOrders.map((order) => (
-                  <tr key={order.id}>
-                    <td>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem' }}>
-                        {order.order_number}
-                      </span>
+                  <tr key={order.id} className="hover:bg-cream-50/40 transition-colors">
+                    <td className="py-3.5 px-4 sm:px-6 font-bold text-warm-900">
+                      {order.order_number}
                     </td>
-                    <td>{order.customer_name}</td>
-                    <td>
-                      <span className="badge badge-neutral" style={{ textTransform: 'capitalize' }}>
-                        {order.fulfillment_type}
+                    <td className="py-3.5 px-4">
+                      <span className="font-semibold text-warm-900 block leading-tight">
+                        {order.customer_name}
                       </span>
+                      <span className="text-xs text-warm-400">{order.customer_phone}</span>
                     </td>
-                    <td>
+                    <td className="py-3.5 px-4 text-xs font-semibold capitalize text-warm-700">
+                      {order.fulfillment_type}
+                    </td>
+                    <td className="py-3.5 px-4">
                       <span className={`badge ${getOrderStatusColor(order.status)}`}>
                         {getOrderStatusLabel(order.status)}
                       </span>
                     </td>
-                    <td style={{ color: 'var(--color-text-muted)', fontSize: '0.8125rem' }}>
+                    <td className="py-3.5 px-4 text-right font-bold text-warm-900">
+                      {formatPrice(order.total)}
+                    </td>
+                    <td className="py-3.5 px-4 text-xs text-warm-500">
                       {formatDateTime(order.created_at)}
                     </td>
-                    <td>
+                    <td className="py-3.5 px-4 sm:px-6 text-right">
                       <Link
                         href={`/admin/orders/${order.id}`}
-                        className="btn btn-ghost btn-sm"
-                        style={{ fontSize: '0.8125rem' }}
+                        className="btn btn-secondary btn-sm text-xs font-semibold inline-flex items-center gap-1"
                       >
-                        View
+                        <span>Manage</span>
+                        <ChevronRight size={14} />
                       </Link>
                     </td>
                   </tr>

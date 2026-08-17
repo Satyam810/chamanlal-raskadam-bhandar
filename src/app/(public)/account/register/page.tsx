@@ -45,9 +45,24 @@ function RegisterForm() {
     })
 
     if (error) {
+      let friendlyMessage = 'Unable to complete registration. Please try again.'
+      const rawMsg = (error.message || '').toLowerCase()
+
+      if (rawMsg.includes('rate limit') || (error as any).status === 429) {
+        friendlyMessage = 'Too many signup attempts. Please wait a while and try again.'
+      } else if (rawMsg.includes('already registered') || rawMsg.includes('already exists') || rawMsg.includes('unique constraint')) {
+        friendlyMessage = 'An account with this email already exists. Please sign in instead.'
+      } else if (rawMsg.includes('valid email')) {
+        friendlyMessage = 'Please enter a valid email address.'
+      } else if (rawMsg.includes('password') && rawMsg.includes('weak')) {
+        friendlyMessage = 'Password must be at least 6 characters.'
+      } else if (error.message) {
+        friendlyMessage = error.message
+      }
+
       toast({
-        title: 'Registration Failed',
-        description: error.message,
+        title: 'Registration Notice',
+        description: friendlyMessage,
         type: 'error',
       })
       setIsLoading(false)

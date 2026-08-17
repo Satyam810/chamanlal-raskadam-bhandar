@@ -28,9 +28,17 @@ function LoginForm() {
     })
 
     if (error) {
+      let friendlyMessage = error.message
+      const rawMsg = (error.message || '').toLowerCase()
+      if (rawMsg.includes('invalid login credentials') || rawMsg.includes('invalid credentials')) {
+        friendlyMessage = 'Invalid email or password. Please check your credentials.'
+      } else if (rawMsg.includes('rate limit') || (error as any).status === 429) {
+        friendlyMessage = 'Too many sign in attempts. Please wait a moment and try again.'
+      }
+
       toast({
         title: 'Sign In Failed',
-        description: error.message,
+        description: friendlyMessage,
         type: 'error',
       })
       setIsLoading(false)

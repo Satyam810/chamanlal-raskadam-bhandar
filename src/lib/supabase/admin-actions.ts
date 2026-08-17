@@ -991,3 +991,300 @@ export async function updateAdminOrderStatusAction(
   revalidatePath('/admin')
   return { success: true }
 }
+
+// ----------------------------------------------------------
+// Customer Management (Admin)
+// ----------------------------------------------------------
+
+export interface AdminCustomerSummary {
+  id: string
+  full_name: string | null
+  email: string | null
+  phone: string | null
+  address: string | null
+  role: 'owner' | 'manager' | 'staff' | 'customer'
+  orders_count: number
+  total_spent: number
+  last_order_at: string | null
+  created_at: string
+  is_banned: boolean
+}
+
+export async function getAdminCustomersList(): Promise<AdminCustomerSummary[]> {
+  const { authorized } = await verifyAdminAuth()
+  if (!authorized) return []
+
+  const adminDb = getAdminClient()
+  if (!adminDb) return []
+
+  try {
+    const { data: profiles, error: profErr } = await adminDb
+      .from('profiles')
+      .select('*')
+      .order('created_at', { ascending: false })
+
+    if (profErr || !profiles) return []
+
+    // Fetch auth users to get verified emails and ban status
+    const { data: authUsersData } = await adminDb.auth.admin.listUsers({
+      page: 1,
+      perPage: 1000,
+    })
+
+    const authUsers = authUsersData?.users || []
+    const authMap = new Map<string, { email?: string; is_banned: boolean }>()
+    authUsers.forEach((u) => {
+      const isBanned = !!(u.banned_until && new Date(u.banned_until) > new Date())
+      authMap.set(u.id, { email: u.email, is_banned: isBanned })
+    })
+
+    // Fetch all orders to compute stats
+    const { data: orders } = await adminDb
+      .from('orders')
+      .select('id, customer_name, customer_email, customer_phone, total, status, created_at')
+
+    return profiles.map((p) => {
+      const authInfo = authMap.get(p.id)
+      const userEmail = authInfo?.email || null
+      const userPhone = p.phone || null
+
+      // Match orders
+      const userOrders = (orders || []).filter((o) => {
+        const matchesEmail = userEmail && o.customer_email?.toLowerCase() === userEmail.toLowerCase()
+        const matchesPhone = userPhone && o.customer_phone === userPhone
+        return matchesEmail || matchesPhone
+      })
+
+      const totalSpent = userOrders
+        .filter((o) => o.status !== 'cancelled')
+        .reduce((sum, o) => sum + Number(o.total || 0), 0)
+
+      const lastOrder = userOrders.length > 0 ? userOrders[0].created_at : null
+
+      return {
+        id: p.id,
+        full_name: p.full_name,
+        email: userEmail,
+        phone: userPhone,
+        address: p.address || null,
+        role: p.role,
+        orders_count: userOrders.length,
+        total_spent: totalSpent,
+        last_order_at: lastOrder,
+        created_at: p.created_at,
+        is_banned: authInfo?.is_banned || false,
+      }
+    })
+  } catch (err) {
+    console.error('Error fetching admin customers:', err)
+    return []
+  }
+}
+
+export async function getAdminCustomerDetail(id: string): Promise<{
+  customer: AdminCustomerSummary | null
+  orders: Order[]
+}> {
+  const { authorized } = await verifyAdminAuth()
+  if (!authorized) return { customer: null, orders: [] }
+
+  const adminDb = getAdminClient()
+  if (!adminDb) return { customer: null, orders: [] }
+
+  try {
+    const { data: profile, error: profErr } = await adminDb
+      .from('profiles')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle()
+
+    if (profErr || !profile) return { customer: null, orders: [] }
+
+    const { data: authUserData } = await adminDb.auth.admin.getUserById(id)
+    const authUser = authUserData?.user
+    const isBanned = !!(authUser?.banned_until && new Date(authUser.banned_until) > new Date())
+    const userEmail = authUser?.email || null
+    const userPhone = profile.phone || null
+
+    // Fetch customer's orders with full snapshots
+    let orderQuery = adminDb
+      .from('orders')
+      .select(`
+        *,
+        items:order_items(*)
+      `)
+      .order('created_at', { ascending: false })
+
+    if (userEmail && userPhone) {
+      orderQuery = orderQuery.or(`customer_email.eq.${userEmail},customer_phone.eq.${userPhone}`)
+    } else if (userEmail) {
+      orderQuery = orderQuery.eq('customer_email', userEmail)
+    } else if (userPhone) {
+      orderQuery = orderQuery.eq('customer_phone', userPhone)
+    }
+
+    const { data: orderRows } = await orderQuery
+
+    const parsedOrders: Order[] = (orderRows || []).map((row) => ({
+      id: row.id,
+      order_token: row.order_token,
+      order_number: row.order_number,
+      status: row.status,
+      customer_name: row.customer_name,
+      customer_phone: row.customer_phone,
+      customer_email: row.customer_email,
+      fulfillment_type: row.fulfillment_type,
+      delivery_address: row.delivery_address,
+      delivery_fee: Number(row.delivery_fee),
+      scheduled_at: row.scheduled_at,
+      special_notes: row.special_notes,
+      payment_method: row.payment_method,
+      payment_status: row.payment_status,
+      subtotal: Number(row.subtotal),
+      total: Number(row.total),
+      cancelled_reason: row.cancelled_reason,
+      confirmed_at: row.confirmed_at,
+      completed_at: row.completed_at,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      items: Array.isArray(row.items)
+        ? row.items.map((item: any) => ({
+            id: item.id,
+            order_id: item.order_id,
+            product_id: item.product_id,
+            product_name: item.product_name,
+            unit_price: Number(item.unit_price),
+            quantity: Number(item.quantity),
+            subtotal: Number(item.subtotal),
+            unit: item.unit,
+            created_at: item.created_at,
+          }))
+        : [],
+    }))
+
+    const totalSpent = parsedOrders
+      .filter((o) => o.status !== 'cancelled')
+      .reduce((sum, o) => sum + o.total, 0)
+
+    const customerSummary: AdminCustomerSummary = {
+      id: profile.id,
+      full_name: profile.full_name,
+      email: userEmail,
+      phone: userPhone,
+      address: profile.address || null,
+      role: profile.role,
+      orders_count: parsedOrders.length,
+      total_spent: totalSpent,
+      last_order_at: parsedOrders.length > 0 ? parsedOrders[0].created_at : null,
+      created_at: profile.created_at,
+      is_banned: isBanned,
+    }
+
+    return { customer: customerSummary, orders: parsedOrders }
+  } catch (err) {
+    console.error('Error fetching admin customer detail:', err)
+    return { customer: null, orders: [] }
+  }
+}
+
+export async function updateAdminCustomerAction(
+  id: string,
+  data: {
+    full_name?: string
+    phone?: string
+    address?: string
+    role?: 'owner' | 'manager' | 'staff' | 'customer'
+  }
+): Promise<{ success: boolean; error?: string }> {
+  const { authorized, role: callerRole } = await verifyAdminAuth()
+  if (!authorized) {
+    return { success: false, error: 'Unauthorized' }
+  }
+
+  const adminDb = getAdminClient()
+  if (!adminDb) return { success: false, error: 'Database unavailable' }
+
+  // If modifying role, verify caller is owner
+  if (data.role && data.role !== 'customer') {
+    if (callerRole !== 'owner') {
+      return { success: false, error: 'Only owners are authorized to assign administrative roles.' }
+    }
+  }
+
+  try {
+    const updates: Record<string, any> = {
+      updated_at: new Date().toISOString(),
+    }
+    if (data.full_name !== undefined) updates.full_name = data.full_name.trim()
+    if (data.phone !== undefined) updates.phone = data.phone.trim()
+    if (data.address !== undefined) updates.address = data.address.trim()
+    if (data.role !== undefined && callerRole === 'owner') updates.role = data.role
+
+    const { error } = await adminDb.from('profiles').update(updates).eq('id', id)
+    if (error) return { success: false, error: error.message }
+
+    await logActivity('customer.updated', 'profile', id, {
+      updated_fields: Object.keys(updates),
+    })
+
+    revalidatePath('/admin/customers')
+    revalidatePath(`/admin/customers/${id}`)
+    return { success: true }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to update customer' }
+  }
+}
+
+export async function sendCustomerPasswordResetAction(
+  email: string
+): Promise<{ success: boolean; error?: string; message?: string }> {
+  const { authorized } = await verifyAdminAuth()
+  if (!authorized) return { success: false, error: 'Unauthorized' }
+
+  const adminDb = getAdminClient()
+  if (!adminDb) return { success: false, error: 'Database client unavailable' }
+
+  try {
+    const { error } = await adminDb.auth.resetPasswordForEmail(email.trim())
+    if (error) return { success: false, error: error.message }
+
+    await logActivity('customer.password_reset_sent', 'profile', email, { email })
+    return { success: true, message: `Password reset instructions sent to ${email}` }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to send password reset' }
+  }
+}
+
+export async function toggleCustomerBanAction(
+  id: string,
+  ban: boolean
+): Promise<{ success: boolean; error?: string }> {
+  const { authorized, role } = await verifyAdminAuth()
+  if (!authorized || (role !== 'owner' && role !== 'manager')) {
+    return { success: false, error: 'Unauthorized. Requires owner or manager access.' }
+  }
+
+  const adminDb = getAdminClient()
+  if (!adminDb) return { success: false, error: 'Database client unavailable' }
+
+  try {
+    // 876600h = ~100 years ban duration for disabling, 'none' to unban
+    const banDuration = ban ? '876600h' : 'none'
+    const { error } = await adminDb.auth.admin.updateUserById(id, {
+      ban_duration: banDuration,
+    })
+
+    if (error) return { success: false, error: error.message }
+
+    await logActivity(ban ? 'customer.disabled' : 'customer.enabled', 'profile', id, {
+      banned: ban,
+    })
+
+    revalidatePath('/admin/customers')
+    revalidatePath(`/admin/customers/${id}`)
+    return { success: true }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to update account status' }
+  }
+}
+

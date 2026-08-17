@@ -7,6 +7,7 @@ import {
   ShoppingBag,
   Package,
   Tag,
+  Users,
   Image,
   Building2,
   Clock,
@@ -49,6 +50,12 @@ const navSections: NavSection[] = [
     items: [
       { label: 'Products', href: '/admin/products', icon: Package },
       { label: 'Categories', href: '/admin/categories', icon: Tag },
+    ],
+  },
+  {
+    section: 'Customers',
+    items: [
+      { label: 'All Customers', href: '/admin/customers', icon: Users },
     ],
   },
   {
@@ -110,35 +117,38 @@ export default function AdminSidebar({ mobileOpen = false, onClose }: AdminSideb
           <div className="flex items-center gap-3">
             <div
               style={{
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 borderRadius: 'var(--radius-md)',
                 background: 'var(--color-brand)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
               }}
             >
-              <Store size={18} color="white" />
+              <Store size={20} color="white" />
             </div>
             <div>
               <div
                 style={{
                   fontFamily: 'var(--font-display)',
-                  fontSize: '1rem',
+                  fontSize: '0.95rem',
+                  fontWeight: 700,
                   color: 'white',
                   lineHeight: 1.2,
                 }}
               >
-                CRB Admin
+                Chamanlal Raskadam
               </div>
               <div
                 style={{
                   fontSize: '0.6875rem',
-                  color: 'hsl(36 20% 55%)',
+                  color: 'hsl(36 30% 65%)',
                   letterSpacing: '0.04em',
-                  marginTop: 1,
+                  marginTop: 2,
+                  fontWeight: 500,
                 }}
               >
                 Management Portal
