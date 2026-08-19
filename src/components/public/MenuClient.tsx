@@ -346,45 +346,55 @@ export default function MenuClient({
       </section>
 
       {/* ── Bulk Celebration Order Help Banner ── */}
-      <section className="bg-gradient-to-r from-[#1E120A] to-[#2B180D] text-cream-100 py-10 sm:py-12 border-t border-amber-950/60">
+      <section className="py-6 sm:py-8 bg-cream-50/70 border-t border-amber-100">
         <div className="container-main">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
-            <div className="space-y-1.5 max-w-xl">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
-                Bulk Orders & Weddings
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-b from-[#1C1109] to-[#140C07] text-cream-100 p-5 sm:p-7 text-center border border-amber-900/50 shadow-sm max-w-3xl mx-auto">
+            {/* Subtle luxury ambient glow */}
+            <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-64 h-16 bg-brand/20 blur-2xl rounded-full pointer-events-none" />
+
+            <div className="relative z-10 space-y-2.5 max-w-xl mx-auto">
+              {/* Centered Pill Badge */}
+              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/10 border border-amber-400/30 text-[11px] font-bold uppercase tracking-wider text-amber-300 shadow-xs mx-auto">
+                <Sparkles size={12} className="text-amber-300" />
+                <span>Bulk Orders &amp; Weddings</span>
               </div>
-              <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
+
+              {/* Centered Heading */}
+              <h3 className="font-display text-lg sm:text-xl md:text-2xl font-bold text-white tracking-tight leading-snug">
                 Planning a Wedding or Special Celebration?
               </h3>
-              <p className="text-xs sm:text-sm text-cream-200 leading-relaxed">
+
+              {/* Centered Description */}
+              <p className="text-xs sm:text-sm text-cream-200 leading-relaxed max-w-md mx-auto">
                 Custom packaging, freshly packed mithai boxes, and direct event dispatch across Dalsingsarai and Samastipur.
               </p>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              {whatsapp && (
-                <a
-                  href={getWhatsAppUrl(
-                    whatsapp,
-                    'Hello! I would like to inquire about bulk sweets & celebration orders for an upcoming event.'
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-md bg-[#25D366] hover:bg-[#1EBE5D] text-white font-bold rounded-xl shadow-md text-xs sm:text-sm inline-flex items-center gap-2"
-                >
-                  <MessageCircle size={16} />
-                  <span>Inquire on WhatsApp</span>
-                </a>
-              )}
-              {settings.mobile && (
-                <a
-                  href={`tel:${settings.mobile.replace(/\s+/g, '')}`}
-                  className="btn btn-md bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold rounded-xl text-xs sm:text-sm inline-flex items-center gap-2"
-                >
-                  <Phone size={15} />
-                  <span>Call Store</span>
-                </a>
-              )}
+              {/* Centered Action Buttons */}
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1.5">
+                {whatsapp && (
+                  <a
+                    href={getWhatsAppUrl(
+                      whatsapp,
+                      'Hello! I would like to inquire about bulk sweets & celebration orders for an upcoming event.'
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-sm sm:btn-md bg-[#25D366] hover:bg-[#1EBE5D] text-white font-bold rounded-xl shadow-xs text-xs inline-flex items-center gap-1.5 transition-all hover:scale-[1.02]"
+                  >
+                    <MessageCircle size={15} />
+                    <span>Inquire on WhatsApp</span>
+                  </a>
+                )}
+                {settings.mobile && (
+                  <a
+                    href={`tel:${settings.mobile.replace(/\s+/g, '')}`}
+                    className="btn btn-sm sm:btn-md bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold rounded-xl text-xs inline-flex items-center gap-1.5 transition-all"
+                  >
+                    <Phone size={14} />
+                    <span>Call Store</span>
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         </div>

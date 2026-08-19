@@ -92,7 +92,7 @@ export default function Footer({ businessSettings }: FooterProps) {
               </span>
             </Link>
 
-            <p className="text-xs sm:text-[13px] text-warm-300 leading-relaxed max-w-sm">
+            <p className="text-xs sm:text-[13px] text-cream-200 leading-relaxed max-w-sm">
               Traditional sweets, rooted in Bihar&apos;s heritage and crafted with time-honoured recipes since 1960.
             </p>
 
@@ -132,7 +132,7 @@ export default function Footer({ businessSettings }: FooterProps) {
               Quick Links
             </h3>
             <ul
-              className="grid grid-cols-2 md:grid-cols-1 gap-1.5 sm:gap-2 text-xs sm:text-sm text-warm-300"
+              className="grid grid-cols-2 md:grid-cols-1 gap-1.5 sm:gap-2 text-xs sm:text-sm text-cream-200"
               role="list"
             >
               {NAV_LINKS.map((link) => (
@@ -157,7 +157,7 @@ export default function Footer({ businessSettings }: FooterProps) {
             <h3 className="text-[11px] sm:text-xs font-bold uppercase tracking-widest text-brand">
               Visit & Contact
             </h3>
-            <div className="space-y-2 text-xs sm:text-sm text-warm-300">
+            <div className="space-y-2 text-xs sm:text-sm text-cream-200">
               <div className="flex items-start gap-2">
                 <MapPin size={14} className="text-brand shrink-0 mt-0.5" />
                 {mapsUrl ? (
@@ -225,25 +225,31 @@ export default function Footer({ businessSettings }: FooterProps) {
         <AnimatedDivider />
 
         {/* ── Bottom Bar: Copyright & Discreet Developer Credit ── */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-warm-400 text-center sm:text-left">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs sm:text-[13px] text-cream-200 text-center sm:text-left">
           <p>
             &copy; {currentYear}{' '}
-            <span className="text-warm-200 font-medium">
+            <span className="text-white font-semibold">
               {businessSettings?.shop_name || 'Chamanlal Raskadam Bhandar'}
             </span>
             . All rights reserved.
           </p>
 
-          <div className="flex items-center gap-1.5 text-warm-400">
-            <span>Website crafted by</span>
+          <div className="flex items-center text-xs sm:text-[13px] text-cream-200">
+            <span>Designed &amp; Developed by</span>
             <a
-              href="mailto:contact@satyam.dev?subject=Website%20Inquiry"
-              className="text-warm-300 hover:text-brand font-medium underline underline-offset-2 transition-colors"
+              href="https://satyam-portfoli.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group relative inline-flex items-center gap-1 font-semibold text-white hover:text-brand transition-colors duration-200 ml-1.5"
             >
-              Satyam
+              <span className="relative z-10 text-amber-300 group-hover:text-brand transition-colors duration-200 font-bold">
+                Satyam
+              </span>
+              <span className="inline-block transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 text-brand text-xs font-bold">
+                ↗
+              </span>
+              <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-brand scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-200" />
             </a>
-            <span className="text-warm-600">·</span>
-            <span className="text-warm-500">Dalsingsarai, Bihar</span>
           </div>
         </div>
       </div>

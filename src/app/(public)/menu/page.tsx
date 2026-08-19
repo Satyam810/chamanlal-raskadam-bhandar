@@ -3,7 +3,7 @@ import { getProducts, getCategories, getBusinessSettings } from '@/lib/supabase/
 import MenuClient from '@/components/public/MenuClient'
 
 export const metadata: Metadata = {
-  title: 'Our Sweets — Menu | Chamanlal Raskadam Bhandar',
+  title: 'Menu',
   description:
     'Explore our complete selection of fresh, handcrafted Indian sweets in Dalsingsarai. Order our famous Raskadam, Ladoo, Barfi, and more.',
 }

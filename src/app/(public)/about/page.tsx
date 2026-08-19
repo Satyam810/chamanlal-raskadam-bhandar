@@ -4,7 +4,7 @@ import AboutStatsStrip from './AboutStatsStrip'
 import AboutInteractiveSections from './AboutInteractiveSections'
 
 export const metadata: Metadata = {
-  title: 'About Us — Over 60 Years of Sweet Tradition | Chamanlal Raskadam Bhandar',
+  title: 'About Us',
   description:
     'Discover the legacy of Chamanlal Raskadam Bhandar. For over 60 years since 1960, we have been crafting authentic traditional sweets and our signature Raskadam in Dalsingsarai, Bihar.',
 }

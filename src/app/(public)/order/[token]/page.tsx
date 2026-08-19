@@ -7,6 +7,7 @@ import { CheckCircle2, Package, MapPin, Phone, Home, Receipt } from 'lucide-reac
 import { formatPrice, formatDate, getOrderStatusLabel, getOrderStatusColor } from '@/lib/utils'
 import { Badge } from '@/components/ui/Badge'
 import type { Order, BusinessSettings } from '@/types'
+import { createClient } from '@/lib/supabase/client'
 
 export default function OrderConfirmationPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params)
@@ -16,6 +17,16 @@ export default function OrderConfirmationPage({ params }: { params: Promise<{ to
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (order?.order_number) {
+      document.title = `Order #${order.order_number} | Chamanlal Raskadam Bhandar`
+    } else {
+      document.title = 'Track Order | Chamanlal Raskadam Bhandar'
+    }
+  }, [order?.order_number])
+
+  useEffect(() => {
+    let isMounted = true
+
     const fetchOrderAndSettings = async () => {
       try {
         const [orderRes, settingsRes] = await Promise.all([
@@ -24,6 +35,8 @@ export default function OrderConfirmationPage({ params }: { params: Promise<{ to
         ])
 
         const orderResult = await orderRes.json()
+        if (!isMounted) return
+
         if (orderRes.ok && orderResult.data) {
           setOrder(orderResult.data)
         } else {
@@ -32,16 +45,41 @@ export default function OrderConfirmationPage({ params }: { params: Promise<{ to
 
         if (settingsRes.ok) {
           const settingsData = await settingsRes.json()
-          setSettings(settingsData)
+          if (isMounted) setSettings(settingsData)
         }
       } catch {
-        setError('Failed to load order details')
+        if (isMounted) setError('Failed to load order details')
       } finally {
-        setIsLoading(false)
+        if (isMounted) setIsLoading(false)
       }
     }
 
     fetchOrderAndSettings()
+
+    // Realtime tracking for fulfillment status updates on this specific order
+    const supabase = createClient()
+    const channel = supabase
+      .channel(`order-tracking-${token}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'orders',
+          filter: `order_token=eq.${token}`,
+        },
+        (payload) => {
+          if (payload.new && isMounted) {
+            setOrder((prev) => (prev ? { ...prev, ...(payload.new as Order) } : null))
+          }
+        }
+      )
+      .subscribe()
+
+    return () => {
+      isMounted = false
+      supabase.removeChannel(channel)
+    }
   }, [token])
 
   if (isLoading) {
@@ -108,6 +146,107 @@ export default function OrderConfirmationPage({ params }: { params: Promise<{ to
           </div>
 
           <div className="p-6 lg:p-8">
+            {/* ── 4-Stage Visual Lifecycle Stepper ── */}
+            {order.status === 'cancelled' ? (
+              <div className="p-4 sm:p-5 bg-red-50/80 border border-red-200 rounded-xl text-red-900 mb-8 flex items-start gap-3">
+                <div>
+                  <p className="font-bold text-base">This order has been cancelled</p>
+                  <p className="text-sm opacity-90 mt-0.5">
+                    {order.cancelled_reason || 'Order cancelled per store schedule or customer request.'}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="pb-8 mb-8 border-b border-border">
+                {/* Highlight banner if READY for pickup */}
+                {order.status === 'ready' && (
+                  <div className="mb-6 p-4 sm:p-5 bg-gradient-to-r from-purple-900 to-brand-dark text-white rounded-2xl border border-purple-400/40 shadow-md flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center text-amber-300 shrink-0">
+                      <CheckCircle2 size={22} />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-sm sm:text-base">Your sweets are packed & ready at the counter!</h4>
+                      <p className="text-xs text-purple-200 mt-0.5">Show Order #{order.order_number} to collect your box.</p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="relative">
+                  {(() => {
+                    const stages = [
+                      { key: 'new', label: 'Order Placed', desc: 'Received by store' },
+                      { key: 'preparing', label: 'Preparing', desc: 'Freshly boxed & weighed' },
+                      { key: 'ready', label: 'Ready for Pickup', desc: order.fulfillment_type === 'delivery' ? 'Out for delivery' : 'Ready at counter' },
+                      { key: 'completed', label: 'Completed', desc: 'Delivered / Collected' },
+                    ]
+                    const getStageIndex = (s: string) => {
+                      if (s === 'new') return 0
+                      if (s === 'confirmed' || s === 'preparing') return 1
+                      if (s === 'ready') return 2
+                      if (s === 'completed') return 3
+                      return 0
+                    }
+                    const currentIndex = getStageIndex(order.status)
+                    const isCompleted = order.status === 'completed'
+
+                    return (
+                      <>
+                        <div className="grid grid-cols-4 gap-2 sm:gap-4 relative z-10">
+                          {stages.map((stage, idx) => {
+                            const isDone = idx < currentIndex || isCompleted
+                            const isCurrent = idx === currentIndex && !isCompleted
+
+                            return (
+                              <div key={stage.key} className="flex flex-col items-center text-center">
+                                <div
+                                  className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-colors mb-2 ${
+                                    isDone
+                                      ? 'bg-emerald-600 text-white'
+                                      : isCurrent
+                                      ? 'bg-brand text-white ring-4 ring-saffron-100 shadow-brand'
+                                      : 'bg-cream-100 text-warm-400 border border-border'
+                                  }`}
+                                >
+                                  {isDone ? (
+                                    <CheckCircle2 size={18} />
+                                  ) : (
+                                    <span>{idx + 1}</span>
+                                  )}
+                                </div>
+                                <span
+                                  className={`text-[11px] sm:text-xs font-bold block leading-tight ${
+                                    isDone || isCurrent ? 'text-warm-900' : 'text-warm-400'
+                                  }`}
+                                >
+                                  {stage.label}
+                                </span>
+                                <span className="text-[9px] sm:text-[10px] text-warm-400 hidden sm:block mt-0.5 leading-tight">
+                                  {stage.desc}
+                                </span>
+                              </div>
+                            )
+                          })}
+                        </div>
+
+                        {/* Progress Line */}
+                        <div
+                          className="absolute top-[18px] sm:top-[22px] left-[12%] right-[12%] h-[3px] bg-cream-200 -z-0"
+                          aria-hidden="true"
+                        >
+                          <div
+                            className={`h-full transition-all duration-500 ${isCompleted ? 'bg-emerald-600' : 'bg-brand'}`}
+                            style={{
+                              width: `${Math.max(0, (currentIndex / (stages.length - 1)) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </>
+                    )
+                  })()}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
               {/* Order Info */}
               <div>

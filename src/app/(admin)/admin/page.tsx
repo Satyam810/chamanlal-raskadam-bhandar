@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import {
   ShoppingBag,
@@ -18,16 +18,18 @@ import {
   ChevronRight,
   Store,
 } from 'lucide-react'
-import { formatPrice, formatDateTime, getOrderStatusLabel, getOrderStatusColor } from '@/lib/utils'
+import { formatPrice, formatDateTime, getOrderStatusLabel, getOrderStatusColor, playOrderNotificationSound, enableAudioOnUserInteraction } from '@/lib/utils'
 import { useToast, ToastViewport } from '@/components/admin/Toast'
-import type { ShopStatus, DashboardStats, Order, BusinessSettings, Product } from '@/types'
+import type { ShopStatus, DashboardStats, Order, BusinessSettings, Product, OrderStatus } from '@/types'
 import {
   getAdminDashboardStats,
   getAdminRecentOrders,
   getAdminBusinessSettings,
   getAdminProducts,
   updateShopStatusAction,
+  updateAdminOrderStatusAction,
 } from '@/lib/supabase/admin-actions'
+import { createClient } from '@/lib/supabase/client'
 
 export default function AdminDashboardPage() {
   const { toasts, toast, removeToast } = useToast()
@@ -36,9 +38,22 @@ export default function AdminDashboardPage() {
   const [settings, setSettings] = useState<BusinessSettings | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+  const [updatingOrderIds, setUpdatingOrderIds] = useState<Set<string>>(new Set())
   const [isLoading, setIsLoading] = useState(true)
+  const seenOrderIdsRef = useRef<Set<string>>(new Set())
+  const recentOrdersRef = useRef<Order[]>([])
+
+  // Keep ref synchronized with recentOrders state
+  useEffect(() => {
+    recentOrdersRef.current = recentOrders
+  }, [recentOrders])
 
   useEffect(() => {
+    // 1. Enable browser audio on user interaction
+    enableAudioOnUserInteraction()
+
+    let isMounted = true
+
     async function loadData() {
       try {
         const [s, o, b, p] = await Promise.all([
@@ -47,6 +62,11 @@ export default function AdminDashboardPage() {
           getAdminBusinessSettings(),
           getAdminProducts(),
         ])
+        if (!isMounted) return
+
+        // Populate seen order IDs so initial load/polling never triggers audio
+        o.forEach((order) => seenOrderIdsRef.current.add(order.id))
+
         setStats(s)
         setRecentOrders(o)
         setSettings(b)
@@ -54,11 +74,145 @@ export default function AdminDashboardPage() {
       } catch (err) {
         console.error('Failed to load dashboard data:', err)
       } finally {
-        setIsLoading(false)
+        if (isMounted) setIsLoading(false)
       }
     }
+
     loadData()
-  }, [])
+
+    // 2. Resilient background polling and focus revalidation (every 8 seconds)
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        getAdminDashboardStats().then((s) => isMounted && setStats(s))
+        getAdminRecentOrders(6).then((o) => isMounted && setRecentOrders(o))
+      }
+    }, 8000)
+
+    const onFocus = () => {
+      getAdminDashboardStats().then((s) => isMounted && setStats(s))
+      getAdminRecentOrders(6).then((o) => isMounted && setRecentOrders(o))
+    }
+    window.addEventListener('focus', onFocus)
+
+    // 3. Realtime WebSocket subscription for instant push with in-place merging
+    const supabase = createClient()
+    const channel = supabase
+      .channel('admin-dashboard-orders-realtime')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'orders',
+        },
+        async (payload) => {
+          if (!isMounted) return
+
+          if (payload.eventType === 'INSERT' && payload.new) {
+            const newOrder = payload.new as Order
+            // Strict duplicate prevention: play sound and toast ONLY if not seen yet
+            if (newOrder.id && !seenOrderIdsRef.current.has(newOrder.id)) {
+              seenOrderIdsRef.current.add(newOrder.id)
+              playOrderNotificationSound()
+              toast.info(
+                'New Order Received',
+                `Order #${newOrder.order_number || ''} from ${newOrder.customer_name || 'Customer'}`
+              )
+            }
+            // Prepend new order to list in-place
+            setRecentOrders((prev) => [newOrder, ...prev.filter((o) => o.id !== newOrder.id)].slice(0, 6))
+            getAdminDashboardStats().then((s) => isMounted && setStats(s))
+          } else if (payload.eventType === 'UPDATE' && payload.new) {
+            const updatedOrder = payload.new as Order
+            // Merge updated row directly in place without full refetch
+            setRecentOrders((prev) =>
+              prev.map((o) => (o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o))
+            )
+            // Re-sync stats
+            getAdminDashboardStats().then((s) => isMounted && setStats(s))
+          }
+        }
+      )
+      .subscribe()
+
+    return () => {
+      isMounted = false
+      clearInterval(interval)
+      window.removeEventListener('focus', onFocus)
+      supabase.removeChannel(channel)
+    }
+  }, [toast])
+
+  async function handleQuickAction(orderId: string, nextStatus: OrderStatus) {
+    // Prevent double-clicks on the same order while in flight
+    if (updatingOrderIds.has(orderId)) return
+
+    const prevOrder = recentOrdersRef.current.find((o) => o.id === orderId)
+    if (!prevOrder) return
+
+    // 1. Mark this specific order as updating in the Set (does NOT block other orders)
+    setUpdatingOrderIds((prev) => new Set(prev).add(orderId))
+
+    // 2. Instant Optimistic UI Update (0ms delay)
+    setRecentOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
+    )
+
+    // 3. Optimistically adjust stats counters immediately
+    setStats((prev) => {
+      if (!prev) return prev
+      const next = { ...prev }
+      if (prevOrder.status === 'new') next.new_orders = Math.max(0, next.new_orders - 1)
+      else if (prevOrder.status === 'preparing' || prevOrder.status === 'confirmed') {
+        next.preparing_orders = Math.max(0, next.preparing_orders - 1)
+      } else if (prevOrder.status === 'ready') {
+        next.ready_orders = Math.max(0, next.ready_orders - 1)
+      }
+
+      if (nextStatus === 'preparing') next.preparing_orders += 1
+      else if (nextStatus === 'ready') next.ready_orders += 1
+      else if (nextStatus === 'completed') {
+        next.completed_today += 1
+        next.today_revenue += Number(prevOrder.total || 0)
+      }
+      return next
+    })
+
+    try {
+      // 4. Dispatch server mutation in background
+      const res = await updateAdminOrderStatusAction(orderId, nextStatus)
+
+      if (res.success) {
+        toast.success(
+          'Order Updated',
+          `Order #${prevOrder.order_number} marked as ${getOrderStatusLabel(nextStatus).toUpperCase()}`
+        )
+        // Background reconciliation for perfect metric accuracy
+        getAdminDashboardStats().then((s) => setStats(s))
+      } else {
+        // 5. Automatic rollback on server failure
+        toast.error('Update Failed', res.error || 'Could not update order status.')
+        setRecentOrders((prev) =>
+          prev.map((o) => (o.id === orderId ? prevOrder : o))
+        )
+        getAdminDashboardStats().then((s) => setStats(s))
+      }
+    } catch (err: any) {
+      // Automatic rollback on network error
+      toast.error('Network Error', err?.message || 'Could not reach server.')
+      setRecentOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? prevOrder : o))
+      )
+      getAdminDashboardStats().then((s) => setStats(s))
+    } finally {
+      // 6. Release this specific order from updating Set
+      setUpdatingOrderIds((prev) => {
+        const next = new Set(prev)
+        next.delete(orderId)
+        return next
+      })
+    }
+  }
 
   async function handleShopStatus(status: ShopStatus) {
     setIsUpdatingStatus(true)
@@ -408,13 +562,67 @@ export default function AdminDashboardPage() {
                       {formatDateTime(order.created_at)}
                     </td>
                     <td className="py-3.5 px-4 sm:px-6 text-right">
-                      <Link
-                        href={`/admin/orders/${order.id}`}
-                        className="btn btn-secondary btn-sm text-xs font-semibold inline-flex items-center gap-1"
-                      >
-                        <span>Manage</span>
-                        <ChevronRight size={14} />
-                      </Link>
+                      <div className="flex items-center justify-end gap-2">
+                        {order.status === 'new' && (
+                          <button
+                            type="button"
+                            disabled={updatingOrderIds.has(order.id)}
+                            onClick={() => handleQuickAction(order.id, 'preparing')}
+                            className="btn btn-sm bg-brand hover:bg-brand-dark text-white font-semibold text-xs px-3 py-1.5 rounded-lg shadow-xs flex items-center gap-1.5 transition-transform active:scale-95 cursor-pointer disabled:opacity-50"
+                            title="Accept order and start preparation"
+                          >
+                            {updatingOrderIds.has(order.id) ? (
+                              <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            ) : (
+                              <Clock size={13} />
+                            )}
+                            <span>Accept</span>
+                          </button>
+                        )}
+
+                        {(order.status === 'confirmed' || order.status === 'preparing') && (
+                          <button
+                            type="button"
+                            disabled={updatingOrderIds.has(order.id)}
+                            onClick={() => handleQuickAction(order.id, 'ready')}
+                            className="btn btn-sm bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs px-3 py-1.5 rounded-lg shadow-xs flex items-center gap-1.5 transition-transform active:scale-95 cursor-pointer disabled:opacity-50"
+                            title="Mark order as ready for pickup"
+                          >
+                            {updatingOrderIds.has(order.id) ? (
+                              <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            ) : (
+                              <PackageCheck size={13} />
+                            )}
+                            <span>Ready</span>
+                          </button>
+                        )}
+
+                        {order.status === 'ready' && (
+                          <button
+                            type="button"
+                            disabled={updatingOrderIds.has(order.id)}
+                            onClick={() => handleQuickAction(order.id, 'completed')}
+                            className="btn btn-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3 py-1.5 rounded-lg shadow-xs flex items-center gap-1.5 transition-transform active:scale-95 cursor-pointer disabled:opacity-50"
+                            title="Hand over sweet box to customer and complete order"
+                          >
+                            {updatingOrderIds.has(order.id) ? (
+                              <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            ) : (
+                              <CheckCircle2 size={13} />
+                            )}
+                            <span>Hand Over</span>
+                          </button>
+                        )}
+
+                        <Link
+                          href={`/admin/orders/${order.id}`}
+                          className="btn btn-secondary btn-sm text-xs font-semibold px-2 py-1.5 rounded-lg inline-flex items-center text-warm-600 hover:text-warm-900"
+                          title="View full order details & items"
+                        >
+                          <span>Manage</span>
+                          <ChevronRight size={13} />
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}

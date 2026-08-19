@@ -3,8 +3,8 @@ import AdminLayoutClient from '@/components/admin/AdminLayoutClient'
 
 export const metadata: Metadata = {
   title: {
-    default: 'Admin — Chamanlal Raskadam Bhandar',
-    template: '%s | CRB Admin',
+    default: 'Dashboard',
+    template: '%s | Chamanlal Raskadam Bhandar',
   },
   robots: { index: false, follow: false },
 }

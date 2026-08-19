@@ -1,5 +1,31 @@
 import { z } from 'zod'
 
+// Shared Indian Mobile Phone Regex (10 digits starting with 6, 7, 8, or 9)
+export const indianPhoneRegex = /^[6-9]\d{9}$/
+
+// ============================================================
+// Customer Profile Validation
+// ============================================================
+
+export const profileSchema = z.object({
+  full_name: z
+    .string()
+    .min(2, 'Name must be at least 2 characters')
+    .max(100, 'Name is too long'),
+  phone: z
+    .string()
+    .regex(indianPhoneRegex, 'Please enter a valid 10-digit Indian mobile number (starts with 6, 7, 8, or 9)')
+    .optional()
+    .or(z.literal('')),
+  address: z
+    .string()
+    .max(500, 'Address is too long')
+    .optional()
+    .or(z.literal('')),
+})
+
+export type ProfileFormValues = z.infer<typeof profileSchema>
+
 // ============================================================
 // Checkout / Order Validation
 // ============================================================
@@ -12,7 +38,7 @@ export const checkoutSchema = z
       .max(100, 'Name is too long'),
     customer_phone: z
       .string()
-      .regex(/^[6-9]\d{9}$/, 'Please enter a valid 10-digit Indian mobile number'),
+      .regex(indianPhoneRegex, 'Please enter a valid 10-digit Indian mobile number (starts with 6, 7, 8, or 9)'),
     customer_email: z
       .string()
       .email('Please enter a valid email address')

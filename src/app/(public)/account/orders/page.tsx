@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowLeft, ShoppingBag, ChevronRight, Package, Clock, Truck } from 'lucide-react'
@@ -6,6 +7,10 @@ import { Badge } from '@/components/ui/Badge'
 import { formatPrice } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = {
+  title: 'My Orders',
+}
 
 export default async function CustomerOrdersPage() {
   const { user } = await getCustomerProfile()

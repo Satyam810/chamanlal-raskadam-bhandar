@@ -16,8 +16,9 @@ export default function CartPage() {
   const [settings, setSettings] = useState<BusinessSettings | null>(null)
   const [mounted, setMounted] = useState(false)
 
-  // Prevent hydration mismatch for local storage state
+  // Prevent hydration mismatch for local storage state & set tab title
   useEffect(() => {
+    document.title = 'Your Cart | Chamanlal Raskadam Bhandar'
     setMounted(true)
     async function loadSettings() {
       try {

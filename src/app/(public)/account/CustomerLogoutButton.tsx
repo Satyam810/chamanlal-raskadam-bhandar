@@ -20,7 +20,7 @@ export default function CustomerLogoutButton() {
       description: 'You have been signed out successfully.',
       type: 'info',
     })
-    router.push('/account/login')
+    router.push('/login')
     router.refresh()
   }
 

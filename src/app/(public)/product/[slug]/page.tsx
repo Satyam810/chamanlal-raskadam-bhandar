@@ -13,12 +13,12 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
   if (!product) {
     return {
-      title: 'Sweet Not Found | Chamanlal Raskadam Bhandar',
+      title: 'Sweet Not Found',
     }
   }
 
   return {
-    title: `${product.name} | Chamanlal Raskadam Bhandar`,
+    title: product.name,
     description:
       product.description ||
       `Taste our fresh, authentic ${product.name} made daily in Dalsingsarai.`,

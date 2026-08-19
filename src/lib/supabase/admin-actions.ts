@@ -65,14 +65,20 @@ async function verifyAdminAuth() {
 /**
  * Log admin action into admin_activity_logs table.
  */
-async function logActivity(action: string, entityType: string, entityId: string | null, details?: any) {
+async function logActivity(
+  action: string,
+  entityType: string,
+  entityId: string | null,
+  details?: any,
+  actorId?: string | null
+) {
   try {
     const adminDb = getAdminClient()
     if (!adminDb) return
-    const { user } = await verifyAdminAuth()
+    const uid = actorId !== undefined ? actorId : (await verifyAdminAuth()).user?.id ?? null
 
     await adminDb.from('admin_activity_logs').insert({
-      actor_id: user?.id ?? null,
+      actor_id: uid,
       action,
       entity_type: entityType,
       entity_id: entityId,
@@ -82,6 +88,8 @@ async function logActivity(action: string, entityType: string, entityId: string 
     console.error('Failed to log admin activity:', err)
   }
 }
+
+import { getISTDayRange } from '@/lib/utils'
 
 // ----------------------------------------------------------
 // 1. Dashboard Stats & Recent Orders
@@ -100,9 +108,17 @@ export async function getAdminDashboardStats(): Promise<DashboardStats> {
       return mockDashboardStats
     }
 
-    const todayStr = new Date().toISOString().split('T')[0]
-    const todayOrders = orders.filter((o) => o.created_at.startsWith(todayStr))
-    const todayRevenue = todayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
+    const { startISO, endISO } = getISTDayRange()
+
+    // Orders created within the current IST business day
+    const todayOrders = orders.filter((o) => {
+      const createdAt = new Date(o.created_at).toISOString()
+      return createdAt >= startISO && createdAt <= endISO
+    })
+
+    // Today's Revenue: Completed, non-cancelled orders created during current IST business day
+    const completedTodayOrders = todayOrders.filter((o) => o.status === 'completed')
+    const todayRevenue = completedTodayOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0)
 
     return {
       today_orders: todayOrders.length,
@@ -111,7 +127,7 @@ export async function getAdminDashboardStats(): Promise<DashboardStats> {
       confirmed_orders: orders.filter((o) => o.status === 'confirmed').length,
       preparing_orders: orders.filter((o) => o.status === 'preparing').length,
       ready_orders: orders.filter((o) => o.status === 'ready').length,
-      completed_today: todayOrders.filter((o) => o.status === 'completed').length,
+      completed_today: completedTodayOrders.length,
       cancelled_today: todayOrders.filter((o) => o.status === 'cancelled').length,
     }
   } catch {
@@ -829,14 +845,44 @@ export async function deleteStoreClosureAction(id: string) {
 // 6. Orders (Read-Only for Admin Dashboard)
 // ----------------------------------------------------------
 
-export async function getAdminOrders(statusFilter?: string): Promise<Order[]> {
+export interface AdminOrdersFilterOptions {
+  status?: string
+  startDate?: string
+  endDate?: string
+}
+
+export async function getAdminOrders(
+  statusFilterOrOptions?: string | AdminOrdersFilterOptions,
+  options?: { startDate?: string; endDate?: string }
+): Promise<Order[]> {
   try {
+    let statusFilter: string | undefined
+    let startDate: string | undefined
+    let endDate: string | undefined
+
+    if (typeof statusFilterOrOptions === 'object' && statusFilterOrOptions !== null) {
+      statusFilter = statusFilterOrOptions.status
+      startDate = statusFilterOrOptions.startDate
+      endDate = statusFilterOrOptions.endDate
+    } else {
+      statusFilter = statusFilterOrOptions
+      startDate = options?.startDate
+      endDate = options?.endDate
+    }
+
     const client = getAdminClient()
     if (!client) {
+      let filtered = mockOrders
       if (statusFilter && statusFilter !== 'all') {
-        return mockOrders.filter((o) => o.status === statusFilter)
+        filtered = filtered.filter((o) => o.status === statusFilter)
       }
-      return mockOrders
+      if (startDate) {
+        filtered = filtered.filter((o) => o.created_at >= startDate!)
+      }
+      if (endDate) {
+        filtered = filtered.filter((o) => o.created_at <= endDate!)
+      }
+      return filtered
     }
 
     let query = client
@@ -851,18 +897,23 @@ export async function getAdminOrders(statusFilter?: string): Promise<Order[]> {
       query = query.eq('status', statusFilter)
     }
 
+    if (startDate) {
+      query = query.gte('created_at', startDate)
+    }
+
+    if (endDate) {
+      query = query.lte('created_at', endDate)
+    }
+
     const { data, error } = await query
 
     if (error || !data || data.length === 0) {
-      if (statusFilter && statusFilter !== 'all') {
-        return mockOrders.filter((o) => o.status === statusFilter)
-      }
-      return mockOrders
+      return []
     }
 
     return data
   } catch {
-    return mockOrders
+    return []
   }
 }
 
@@ -955,12 +1006,6 @@ export async function updateAdminOrderStatusAction(
     return { success: true, message: 'Status updated in demo mode' }
   }
 
-  const { data: currentOrder } = await client
-    .from('orders')
-    .select('status')
-    .eq('id', id)
-    .single()
-
   const updatePayload: Record<string, any> = {
     status,
     updated_at: new Date().toISOString(),
@@ -974,17 +1019,29 @@ export async function updateAdminOrderStatusAction(
     updatePayload.cancelled_reason = cancelled_reason?.trim() || null
   }
 
-  const { error } = await client.from('orders').update(updatePayload).eq('id', id)
+  // Perform atomic update and verify result in a single database round-trip
+  const { data: updatedOrder, error } = await client
+    .from('orders')
+    .update(updatePayload)
+    .eq('id', id)
+    .select('id, status')
+    .single()
 
-  if (error) {
-    return { success: false, error: error.message }
+  if (error || !updatedOrder) {
+    return { success: false, error: error?.message || 'Order not found' }
   }
 
-  await logActivity('order.status_changed', 'order', id, {
-    old_status: currentOrder?.status,
-    new_status: status,
-    cancelled_reason,
-  })
+  // Record activity log with pre-verified actor ID without blocking order status response
+  logActivity(
+    'order.status_changed',
+    'order',
+    id,
+    {
+      new_status: status,
+      cancelled_reason,
+    },
+    user?.id ?? null
+  )
 
   revalidatePath('/admin/orders')
   revalidatePath(`/admin/orders/${id}`)

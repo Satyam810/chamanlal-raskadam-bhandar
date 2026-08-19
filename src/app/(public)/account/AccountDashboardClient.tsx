@@ -1,20 +1,25 @@
 'use client'
 
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { motion, useReducedMotion, type Variants } from 'framer-motion'
 import {
-  User,
   ShoppingBag,
   Package,
   Clock,
   ArrowRight,
-  ChevronRight,
-  Sparkles,
-  Phone,
-  CheckCircle2,
   ShieldCheck,
+  User,
+  Phone,
+  Sparkles,
+  ChevronRight,
+  CheckCircle2,
   ArrowUpRight,
+  PackageCheck,
 } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { useToast } from '@/components/ui/Toast'
 import type { Order, Profile } from '@/types'
 import { Badge } from '@/components/ui/Badge'
 import { formatPrice } from '@/lib/utils'
@@ -29,9 +34,84 @@ interface AccountDashboardClientProps {
 export default function AccountDashboardClient({
   user,
   profile,
-  orders,
+  orders: initialOrders,
 }: AccountDashboardClientProps) {
+  const router = useRouter()
+  const { toast } = useToast()
+  const [orders, setOrders] = useState<Order[]>(initialOrders)
   const shouldReduceMotion = useReducedMotion()
+  const previousStatusesRef = useRef<Map<string, string>>(new Map())
+
+  useEffect(() => {
+    setOrders(initialOrders)
+    // Initialize previous statuses map
+    initialOrders.forEach((o) => {
+      previousStatusesRef.current.set(o.id, o.status)
+    })
+  }, [initialOrders])
+
+  useEffect(() => {
+    const onFocus = () => {
+      router.refresh()
+    }
+    window.addEventListener('focus', onFocus)
+
+    if (!user?.email) return () => window.removeEventListener('focus', onFocus)
+
+    const supabase = createClient()
+    const channel = supabase
+      .channel(`customer-orders-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'orders',
+          filter: `customer_email=eq.${user.email}`,
+        },
+        (payload) => {
+          if (payload.eventType === 'UPDATE' && payload.new) {
+            const updatedOrder = payload.new as Order
+            const oldStatus = previousStatusesRef.current.get(updatedOrder.id)
+
+            // Trigger meaningful, non-intrusive realtime status notification
+            if (oldStatus && oldStatus !== updatedOrder.status) {
+              if (updatedOrder.status === 'preparing') {
+                toast({
+                  type: 'info',
+                  title: 'Order Accepted & Packing',
+                  description: `Order #${updatedOrder.order_number} is now being freshly boxed.`,
+                })
+              } else if (updatedOrder.status === 'ready') {
+                toast({
+                  type: 'success',
+                  title: '🎉 Order Ready for Pickup!',
+                  description: `Order #${updatedOrder.order_number} is packed & waiting at the counter!`,
+                })
+              } else if (updatedOrder.status === 'completed') {
+                toast({
+                  type: 'success',
+                  title: 'Order Completed',
+                  description: `Order #${updatedOrder.order_number} has been collected. Enjoy your sweets!`,
+                })
+              }
+            }
+            previousStatusesRef.current.set(updatedOrder.id, updatedOrder.status)
+
+            setOrders((prev) =>
+              prev.map((o) => (o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o))
+            )
+          }
+          router.refresh()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      supabase.removeChannel(channel)
+    }
+  }, [user?.id, user?.email, router, toast])
 
   const displayName =
     profile?.full_name ||
@@ -44,6 +124,7 @@ export default function AccountDashboardClient({
   const activeOrders = orders.filter(
     (o) => o.status !== 'completed' && o.status !== 'cancelled'
   )
+  const readyOrders = activeOrders.filter((o) => o.status === 'ready')
   const recentOrders = orders.slice(0, 3)
 
   const containerVariants: Variants = {
@@ -73,6 +154,46 @@ export default function AccountDashboardClient({
       initial="hidden"
       animate="visible"
     >
+      {/* ── 0. Prominent Counter Readiness Alert (when order is READY) ── */}
+      {readyOrders.map((readyOrder) => (
+        <motion.div
+          key={readyOrder.id}
+          variants={itemVariants}
+          className="p-5 sm:p-6 bg-gradient-to-r from-purple-950 via-brand-dark to-purple-900 text-white rounded-3xl border border-purple-400/40 shadow-xl relative overflow-hidden"
+        >
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-purple-800/60 border border-purple-300/30 flex items-center justify-center text-amber-300 shrink-0 shadow-inner">
+                <PackageCheck size={32} className="animate-pulse" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2.5 py-0.5 bg-emerald-500 text-white text-[11px] font-bold uppercase rounded-full tracking-wider shadow-xs">
+                    Ready for Pickup
+                  </span>
+                  <span className="font-mono text-sm font-bold text-amber-200">
+                    {readyOrder.order_number}
+                  </span>
+                </div>
+                <h3 className="text-base sm:text-lg font-display font-bold mt-1 text-white leading-tight">
+                  Your sweets are packed and waiting at the counter!
+                </h3>
+                <p className="text-xs text-purple-200 mt-0.5">
+                  Visit Chamanlal Raskadam Bhandar counter to collect your order.
+                </p>
+              </div>
+            </div>
+            <Link
+              href={`/account/orders/${readyOrder.id}`}
+              className="btn btn-sm bg-amber-400 hover:bg-amber-300 text-purple-950 font-bold px-4 py-2 rounded-xl text-xs shrink-0 inline-flex items-center gap-1.5 shadow-md transition-transform active:scale-95"
+            >
+              <span>View Order</span>
+              <ChevronRight size={14} />
+            </Link>
+          </div>
+        </motion.div>
+      ))}
+
       {/* ── 1. Role-Aware Admin Privileges Alert ── */}
       {isStaffUser && (
         <motion.div

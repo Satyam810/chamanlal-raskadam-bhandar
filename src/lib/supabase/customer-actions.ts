@@ -1,9 +1,21 @@
 'use server'
 
 import { createServerClient } from '@supabase/ssr'
+import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import type { Order, Profile, Product } from '@/types'
 import { getProducts } from '@/lib/supabase/queries'
+
+function getAdminClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url || !key || url.includes('placeholder')) {
+    return null
+  }
+  return createSupabaseClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+}
 
 /**
  * Creates an authenticated Supabase server client from cookies.
@@ -54,26 +66,58 @@ export async function getCustomerProfile(): Promise<{
       .eq('id', user.id)
       .maybeSingle()
 
+    // Resolve name with fallback to auth metadata (e.g. from Google or Supabase Auth console)
+    const metaFullName =
+      user.user_metadata?.full_name ||
+      user.user_metadata?.name ||
+      user.user_metadata?.display_name ||
+      null
+
+    let resolvedFullName = profile?.full_name || metaFullName || ''
+
+    // If profile full_name is out-of-sync with newly updated auth metadata, synchronize it automatically
+    if (metaFullName && profile && profile.full_name !== metaFullName) {
+      resolvedFullName = metaFullName
+      await supabase
+        .from('profiles')
+        .update({ full_name: metaFullName, updated_at: new Date().toISOString() })
+        .eq('id', user.id)
+    }
+
+    const userPhone = user.user_metadata?.phone || null
+    const userAddress = user.user_metadata?.address || null
+
     return {
       user: { id: user.id, email: user.email },
       profile: profile
         ? {
             id: profile.id,
             role: profile.role,
-            full_name: profile.full_name,
+            full_name: resolvedFullName,
             avatar_url: profile.avatar_url,
-            phone: profile.phone ?? null,
-            address: profile.address ?? null,
+            phone: userPhone,
+            address: userAddress,
             created_at: profile.created_at,
             updated_at: profile.updated_at,
           }
-        : null,
+        : {
+            id: user.id,
+            role: 'customer',
+            full_name: resolvedFullName,
+            avatar_url: user.user_metadata?.avatar_url || null,
+            phone: userPhone,
+            address: userAddress,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
     }
   } catch (err) {
     console.error('Error fetching customer profile:', err)
     return { user: null, profile: null }
   }
 }
+
+import { profileSchema } from '@/lib/validations'
 
 /**
  * Update customer profile details (name, phone, address).
@@ -94,21 +138,69 @@ export async function updateCustomerProfileAction(formData: {
     } = await supabase.auth.getUser()
     if (userErr || !user) return { success: false, error: 'Unauthorized' }
 
-    const updates: Record<string, any> = {
+    // Validate inputs
+    const parseResult = profileSchema.safeParse({
+      full_name: formData.full_name || '',
+      phone: formData.phone || '',
+      address: formData.address || '',
+    })
+
+    if (!parseResult.success) {
+      const firstError = parseResult.error.issues[0]?.message || 'Invalid profile information'
+      return { success: false, error: firstError }
+    }
+
+    const { full_name, phone, address } = parseResult.data
+
+    const metaUpdates: Record<string, any> = {}
+    const profileUpdates: Record<string, any> = {
       updated_at: new Date().toISOString(),
     }
 
-    if (formData.full_name !== undefined) updates.full_name = formData.full_name.trim()
-    if (formData.phone !== undefined) updates.phone = formData.phone.trim()
-    if (formData.address !== undefined) updates.address = formData.address.trim()
+    if (full_name) {
+      profileUpdates.full_name = full_name
+      metaUpdates.full_name = full_name
+    }
+    if (phone !== undefined) {
+      metaUpdates.phone = phone
+    }
+    if (address !== undefined) {
+      metaUpdates.address = address
+    }
 
-    const { error } = await supabase
+    // 1. Update Supabase Auth user metadata (always persists name, phone, address safely)
+    if (Object.keys(metaUpdates).length > 0) {
+      const { error: metaErr } = await supabase.auth.updateUser({
+        data: metaUpdates,
+      })
+      if (metaErr) {
+        console.error('Error updating user metadata:', metaErr)
+      }
+    }
+
+    // 2. Update public.profiles table (strictly updating columns that exist in the table)
+    const { data: existingProfile } = await supabase
       .from('profiles')
-      .update(updates)
+      .select('id')
       .eq('id', user.id)
+      .maybeSingle()
 
-    if (error) {
-      return { success: false, error: error.message }
+    if (!existingProfile) {
+      const { error: insertErr } = await supabase.from('profiles').insert({
+        id: user.id,
+        role: 'customer',
+        full_name: formData.full_name?.trim() || '',
+      })
+      if (insertErr) return { success: false, error: insertErr.message }
+    } else {
+      const { error } = await supabase
+        .from('profiles')
+        .update(profileUpdates)
+        .eq('id', user.id)
+
+      if (error) {
+        return { success: false, error: error.message }
+      }
     }
 
     return { success: true }
@@ -119,43 +211,32 @@ export async function updateCustomerProfileAction(formData: {
 
 /**
  * Get all orders placed by the currently authenticated customer.
- * Securely matched against user email, phone, or customer_id.
+ * Securely authorized strictly against the verified Supabase Auth user.email.
  */
 export async function getCustomerOrders(): Promise<Order[]> {
   try {
-    const supabase = await getAuthClient()
-    if (!supabase) return []
+    const authClient = await getAuthClient()
+    if (!authClient) return []
 
     const {
       data: { user },
       error: userErr,
-    } = await supabase.auth.getUser()
+    } = await authClient.auth.getUser()
     if (userErr || !user || !user.email) return []
 
-    // Fetch profile to also check phone if present
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('phone')
-      .eq('id', user.id)
-      .maybeSingle()
+    const adminDb = getAdminClient()
+    if (!adminDb) return []
 
-    let query = supabase
+    const userEmail = user.email.toLowerCase().trim()
+
+    const { data, error } = await adminDb
       .from('orders')
       .select(`
         *,
         items:order_items(*)
       `)
+      .ilike('customer_email', userEmail)
       .order('created_at', { ascending: false })
-
-    const userEmail = user.email.toLowerCase().trim()
-
-    if (profile?.phone) {
-      query = query.or(`customer_email.ilike.${userEmail},customer_phone.eq.${profile.phone}`)
-    } else {
-      query = query.ilike('customer_email', userEmail)
-    }
-
-    const { data, error } = await query
 
     if (error || !data) {
       return []
@@ -205,28 +286,27 @@ export async function getCustomerOrders(): Promise<Order[]> {
 
 /**
  * Get a specific order by ID or order_token for the authenticated customer.
- * Verifies that the order belongs to the requesting customer.
+ * Verifies that the order belongs strictly to the requesting customer's verified email.
  */
 export async function getCustomerOrderById(idOrToken: string): Promise<Order | null> {
   try {
-    const supabase = await getAuthClient()
-    if (!supabase) return null
+    const authClient = await getAuthClient()
+    if (!authClient) return null
 
     const {
       data: { user },
       error: userErr,
-    } = await supabase.auth.getUser()
+    } = await authClient.auth.getUser()
     if (userErr || !user || !user.email) return null
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('phone')
-      .eq('id', user.id)
-      .maybeSingle()
+    const adminDb = getAdminClient()
+    if (!adminDb) return null
+
+    const userEmail = user.email.toLowerCase().trim()
 
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrToken)
 
-    let query = supabase
+    let query = adminDb
       .from('orders')
       .select(`
         *,
@@ -243,11 +323,10 @@ export async function getCustomerOrderById(idOrToken: string): Promise<Order | n
 
     if (error || !row) return null
 
-    // Ownership security verification
-    const matchesEmail = row.customer_email?.toLowerCase() === user.email?.toLowerCase()
-    const matchesPhone = profile?.phone && row.customer_phone === profile.phone
+    // Strict verified email ownership security verification
+    const matchesEmail = row.customer_email?.toLowerCase().trim() === userEmail
 
-    if (!matchesEmail && !matchesPhone) {
+    if (!matchesEmail) {
       return null // Unauthorized access to someone else's order
     }
 

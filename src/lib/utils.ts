@@ -151,3 +151,170 @@ export function getWhatsAppUrl(phone: string, message?: string): string {
   const encodedMessage = message ? `?text=${encodeURIComponent(message)}` : ''
   return `https://wa.me/${indiaNumber}${encodedMessage}`
 }
+
+/**
+ * Derives the exact start and end ISO strings corresponding to
+ * 00:00:00.000 IST to 23:59:59.999 IST for the current business day (UTC+05:30).
+ */
+export function getISTDayRange(referenceDate: Date = new Date()): { startISO: string; endISO: string } {
+  const utcMillis = referenceDate.getTime()
+  const istOffsetMillis = (5 * 60 + 30) * 60 * 1000
+  const istTime = new Date(utcMillis + istOffsetMillis)
+
+  const istYear = istTime.getUTCFullYear()
+  const istMonth = istTime.getUTCMonth()
+  const istDate = istTime.getUTCDate()
+
+  const startOfISTDay = new Date(Date.UTC(istYear, istMonth, istDate, 0, 0, 0, 0) - istOffsetMillis)
+  const endOfISTDay = new Date(Date.UTC(istYear, istMonth, istDate, 23, 59, 59, 999) - istOffsetMillis)
+
+  return {
+    startISO: startOfISTDay.toISOString(),
+    endISO: endOfISTDay.toISOString(),
+  }
+}
+
+export type OrderDatePeriod = 'all' | 'today' | 'yesterday' | 'this_week' | 'this_month' | 'custom'
+
+/**
+ * Calculates start and end ISO timestamps for IST-aligned date filter periods.
+ */
+export function getISTDateRange(
+  period: OrderDatePeriod,
+  customStart?: string,
+  customEnd?: string
+): { startISO?: string; endISO?: string } {
+  const istOffsetMillis = (5 * 60 + 30) * 60 * 1000
+  const now = new Date()
+  const istNow = new Date(now.getTime() + istOffsetMillis)
+
+  const istYear = istNow.getUTCFullYear()
+  const istMonth = istNow.getUTCMonth()
+  const istDate = istNow.getUTCDate()
+  const istDay = istNow.getUTCDay() // 0=Sun, 1=Mon, ..., 6=Sat
+
+  if (period === 'all') {
+    return { startISO: undefined, endISO: undefined }
+  }
+
+  if (period === 'today') {
+    const start = new Date(Date.UTC(istYear, istMonth, istDate, 0, 0, 0, 0) - istOffsetMillis)
+    const end = new Date(Date.UTC(istYear, istMonth, istDate, 23, 59, 59, 999) - istOffsetMillis)
+    return { startISO: start.toISOString(), endISO: end.toISOString() }
+  }
+
+  if (period === 'yesterday') {
+    const start = new Date(Date.UTC(istYear, istMonth, istDate - 1, 0, 0, 0, 0) - istOffsetMillis)
+    const end = new Date(Date.UTC(istYear, istMonth, istDate - 1, 23, 59, 59, 999) - istOffsetMillis)
+    return { startISO: start.toISOString(), endISO: end.toISOString() }
+  }
+
+  if (period === 'this_week') {
+    // Monday as start of week (if Sun (0), diff is -6; else 1 - istDay)
+    const diffToMonday = istDay === 0 ? -6 : 1 - istDay
+    const start = new Date(Date.UTC(istYear, istMonth, istDate + diffToMonday, 0, 0, 0, 0) - istOffsetMillis)
+    const end = new Date(Date.UTC(istYear, istMonth, istDate + diffToMonday + 6, 23, 59, 59, 999) - istOffsetMillis)
+    return { startISO: start.toISOString(), endISO: end.toISOString() }
+  }
+
+  if (period === 'this_month') {
+    const start = new Date(Date.UTC(istYear, istMonth, 1, 0, 0, 0, 0) - istOffsetMillis)
+    const end = new Date(Date.UTC(istYear, istMonth + 1, 0, 23, 59, 59, 999) - istOffsetMillis)
+    return { startISO: start.toISOString(), endISO: end.toISOString() }
+  }
+
+  if (period === 'custom' && customStart) {
+    const [sY, sM, sD] = customStart.split('-').map(Number)
+    const start = new Date(Date.UTC(sY, sM - 1, sD, 0, 0, 0, 0) - istOffsetMillis)
+    let end: Date
+    if (customEnd) {
+      const [eY, eM, eD] = customEnd.split('-').map(Number)
+      end = new Date(Date.UTC(eY, eM - 1, eD, 23, 59, 59, 999) - istOffsetMillis)
+    } else {
+      end = new Date(Date.UTC(sY, sM - 1, sD, 23, 59, 59, 999) - istOffsetMillis)
+    }
+    return { startISO: start.toISOString(), endISO: end.toISOString() }
+  }
+
+  return { startISO: undefined, endISO: undefined }
+}
+
+let sharedAudioCtx: AudioContext | null = null
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null
+  const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext
+  if (!AudioContextClass) return null
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    sharedAudioCtx = new AudioContextClass()
+  }
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(() => {})
+  }
+  return sharedAudioCtx
+}
+
+/**
+ * Initializes/resumes the AudioContext upon legitimate user interaction (click/touch/key)
+ * to comply with modern browser autoplay policies.
+ */
+export function enableAudioOnUserInteraction() {
+  if (typeof window === 'undefined') return
+  const unlock = () => {
+    const ctx = getAudioContext()
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {})
+    }
+    window.removeEventListener('click', unlock)
+    window.removeEventListener('keydown', unlock)
+    window.removeEventListener('touchstart', unlock)
+  }
+  window.addEventListener('click', unlock, { once: true })
+  window.addEventListener('keydown', unlock, { once: true })
+  window.addEventListener('touchstart', unlock, { once: true })
+}
+
+/**
+ * Plays a gentle, pleasant dual-tone bell chime on incoming orders using the Web Audio API.
+ * Uses Sine wave D5 (587Hz) -> A5 (880Hz) with smooth exponential decay.
+ */
+export function playOrderNotificationSound() {
+  try {
+    const ctx = getAudioContext()
+    if (!ctx) return
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {})
+    }
+
+    const now = ctx.currentTime
+
+    // First bell tone (D5 ~ 587.33Hz)
+    const osc1 = ctx.createOscillator()
+    const gain1 = ctx.createGain()
+    osc1.type = 'sine'
+    osc1.frequency.setValueAtTime(587.33, now)
+    gain1.gain.setValueAtTime(0, now)
+    gain1.gain.linearRampToValueAtTime(0.2, now + 0.03)
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.5)
+    osc1.connect(gain1)
+    gain1.connect(ctx.destination)
+    osc1.start(now)
+    osc1.stop(now + 0.5)
+
+    // Second chime harmonic (A5 ~ 880Hz)
+    const osc2 = ctx.createOscillator()
+    const gain2 = ctx.createGain()
+    osc2.type = 'sine'
+    osc2.frequency.setValueAtTime(880, now + 0.08)
+    gain2.gain.setValueAtTime(0, now + 0.08)
+    gain2.gain.linearRampToValueAtTime(0.25, now + 0.12)
+    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.8)
+    osc2.connect(gain2)
+    gain2.connect(ctx.destination)
+    osc2.start(now + 0.08)
+    osc2.stop(now + 0.8)
+  } catch (err) {
+    console.debug('Notification audio playback skipped:', err)
+  }
+}

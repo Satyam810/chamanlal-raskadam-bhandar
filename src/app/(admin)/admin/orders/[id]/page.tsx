@@ -24,18 +24,18 @@ function getStatusActions(current: OrderStatus): StatusAction[] {
   const map: Partial<Record<OrderStatus, StatusAction[]>> = {
     new: [
       {
-        label: 'Confirm Order',
-        nextStatus: 'confirmed',
-        icon: CheckCircle2,
-        style: { background: 'hsl(142, 60%, 92%)', color: 'hsl(142, 60%, 26%)', border: 'none' },
+        label: 'Accept Order',
+        nextStatus: 'preparing',
+        icon: Clock,
+        style: { background: 'hsl(30, 90%, 92%)', color: 'hsl(30, 90%, 28%)', border: 'none' },
       },
     ],
     confirmed: [
       {
-        label: 'Mark Preparing',
-        nextStatus: 'preparing',
-        icon: Clock,
-        style: { background: 'hsl(38, 92%, 92%)', color: 'hsl(30, 90%, 30%)', border: 'none' },
+        label: 'Mark Ready',
+        nextStatus: 'ready',
+        icon: PackageCheck,
+        style: { background: 'hsl(280, 72%, 93%)', color: 'hsl(280, 60%, 32%)', border: 'none' },
       },
     ],
     preparing: [
@@ -48,7 +48,7 @@ function getStatusActions(current: OrderStatus): StatusAction[] {
     ],
     ready: [
       {
-        label: 'Mark Completed',
+        label: 'Hand Over & Complete',
         nextStatus: 'completed',
         icon: CheckCircle2,
         style: { background: 'hsl(142, 72%, 92%)', color: 'hsl(142, 60%, 26%)', border: 'none' },
@@ -101,6 +101,9 @@ export default function AdminOrderDetailPage({ params }: PageProps) {
       setOrder(data)
       if (data) {
         setLocalStatus(data.status)
+        if (data.order_number) {
+          document.title = `Order #${data.order_number} | Chamanlal Raskadam Bhandar`
+        }
       }
       setIsLoading(false)
     }

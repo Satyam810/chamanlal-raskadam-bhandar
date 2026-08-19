@@ -3,7 +3,7 @@ import { getBusinessSettings, getBusinessHours } from '@/lib/supabase/queries'
 import ContactClient from './ContactClient'
 
 export const metadata: Metadata = {
-  title: 'Contact Us — Visit Our Shop in Dalsingsarai | Chamanlal Raskadam Bhandar',
+  title: 'Contact Us',
   description:
     'Find our location on Dalsingsarai-Samastipur Road in Bihar, view our daily opening hours, and contact Chamanlal Raskadam Bhandar for orders, celebrations, and inquiries.',
 }

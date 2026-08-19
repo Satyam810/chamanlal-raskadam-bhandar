@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'crypto'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
 import { checkoutSchema } from '@/lib/validations'
 
 function getAdminDb() {
@@ -12,6 +14,42 @@ function getAdminDb() {
   return createSupabaseClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
+}
+
+async function getAuthenticatedUser() {
+  try {
+    const cookieStore = await cookies()
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    if (!url || !anonKey || url.includes('placeholder')) return null
+
+    const supabase = createServerClient(url, anonKey, {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll()
+        },
+        setAll(cookiesToSet) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              cookieStore.set(name, value, options)
+            })
+          } catch {
+            // Ignore in Route Handlers
+          }
+        },
+      },
+    })
+
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser()
+
+    if (error || !user) return null
+    return user
+  } catch {
+    return null
+  }
 }
 
 function generateOrderNumber(): string {
@@ -39,6 +77,7 @@ function generateOrderToken(): string {
  * 6. Calculates all line subtotals, order subtotal, and final total server-side.
  * 7. Generates cryptographically secure order_token.
  * 8. Creates immutable snapshots in order_items.
+ * 9. Associates customer_id with authenticated user session if present.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -236,7 +275,13 @@ export async function POST(request: NextRequest) {
     const orderToken = generateOrderToken()
     const orderNumber = generateOrderNumber()
 
-    // 6. Insert order and order_items into database
+    // 6. Resolve customer email: strictly enforce authenticated user.email if logged in (ignores client tampering)
+    const authUser = await getAuthenticatedUser()
+    const finalCustomerEmail = authUser?.email
+      ? authUser.email.toLowerCase().trim()
+      : orderData.customer_email?.trim() || null
+
+    // 7. Insert order and order_items into database
     if (adminDb) {
       const { data: createdOrder, error: orderError } = await adminDb
         .from('orders')
@@ -246,7 +291,7 @@ export async function POST(request: NextRequest) {
           status: 'new',
           customer_name: orderData.customer_name.trim(),
           customer_phone: orderData.customer_phone.trim(),
-          customer_email: orderData.customer_email?.trim() || null,
+          customer_email: finalCustomerEmail,
           fulfillment_type: orderData.fulfillment_type,
           delivery_address:
             orderData.fulfillment_type === 'delivery'

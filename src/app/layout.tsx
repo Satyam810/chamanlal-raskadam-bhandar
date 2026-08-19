@@ -30,8 +30,13 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: 'Chamanlal Raskadam Bhandar — Dalsingsarai',
+    default: 'Chamanlal Raskadam Bhandar',
     template: '%s | Chamanlal Raskadam Bhandar',
+  },
+  icons: {
+    icon: '/icon.svg',
+    shortcut: '/icon.svg',
+    apple: '/icon.svg',
   },
   description:
     'Chamanlal Raskadam Bhandar — A legendary sweet shop in Dalsingsarai, Bihar. Famous for our signature fresh-daily Raskadam and traditional sweets crafted with care.',
@@ -40,7 +45,7 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_IN',
     siteName: 'Chamanlal Raskadam Bhandar',
-    title: 'Chamanlal Raskadam Bhandar — Dalsingsarai',
+    title: 'Chamanlal Raskadam Bhandar',
     description:
       'A legendary sweet shop in Dalsingsarai, Bihar. Famous for our signature fresh-daily Raskadam.',
   },

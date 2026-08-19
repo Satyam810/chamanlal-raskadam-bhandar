@@ -577,48 +577,58 @@ input, textarea, select {
 }
 
 /* ============================================================
-   Admin Sidebar Layout
+   Admin Layout System (Clean SaaS 2-Tier Architecture)
    ============================================================ */
 .admin-layout {
-  display: grid;
-  grid-template-columns: 260px 1fr;
+  display: block;
+  width: 100%;
   min-height: 100vh;
 }
 
-@media (max-width: 1024px) {
+@media (min-width: 1024px) {
   .admin-layout {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
   }
 }
 
 .admin-sidebar {
   background-color: var(--color-warm-dark);
   color: white;
+  width: 260px;
+  height: 100vh;
+  height: 100dvh;
   position: sticky;
   top: 0;
-  height: 100vh;
-  overflow-y: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
+  z-index: 20;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1023px) {
   .admin-sidebar {
-    display: none;
+    display: none !important;
   }
   .admin-sidebar.mobile-open {
-    display: flex;
+    display: flex !important;
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    bottom: 0;
     z-index: 50;
     width: 280px;
     height: 100vh;
+    height: 100dvh;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
   }
 }
 
 .admin-main {
-  background-color: hsl(36, 30%, 97%);
+  width: 100%;
+  min-width: 0;
   min-height: 100vh;
+  background-color: hsl(36, 30%, 97%);
   overflow-x: hidden;
 }
 

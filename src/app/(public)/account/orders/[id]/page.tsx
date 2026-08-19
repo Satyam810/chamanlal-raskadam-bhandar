@@ -12,6 +12,7 @@ import {
   AlertCircle,
   HelpCircle,
 } from 'lucide-react'
+import type { Metadata } from 'next'
 import { getCustomerProfile, getCustomerOrderById } from '@/lib/supabase/customer-actions'
 import { Badge } from '@/components/ui/Badge'
 import { formatPrice } from '@/lib/utils'
@@ -21,6 +22,17 @@ export const dynamic = 'force-dynamic'
 
 interface Props {
   params: Promise<{ id: string }>
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params
+  const order = await getCustomerOrderById(id)
+  if (!order?.order_number) {
+    return { title: 'My Order' }
+  }
+  return {
+    title: `Order #${order.order_number}`,
+  }
 }
 
 export default async function CustomerOrderDetailPage({ params }: Props) {
@@ -41,14 +53,20 @@ export default async function CustomerOrderDetailPage({ params }: Props) {
 
   const stages = [
     { key: 'new', label: 'Order Placed', desc: 'Received by store' },
-    { key: 'confirmed', label: 'Confirmed', desc: 'Accepted by sweet master' },
     { key: 'preparing', label: 'Preparing', desc: 'Freshly packed & weighed' },
-    { key: 'ready', label: 'Ready', desc: order.fulfillment_type === 'delivery' ? 'Out for delivery' : 'Ready for pickup' },
+    { key: 'ready', label: 'Ready for Pickup', desc: order.fulfillment_type === 'delivery' ? 'Out for delivery' : 'Ready at counter' },
     { key: 'completed', label: 'Completed', desc: 'Delivered / Collected' },
   ]
 
-  const statusOrder = ['new', 'confirmed', 'preparing', 'ready', 'completed']
-  const currentIndex = statusOrder.indexOf(order.status)
+  function getStageIndex(status: string): number {
+    if (status === 'new') return 0
+    if (status === 'confirmed' || status === 'preparing') return 1
+    if (status === 'ready') return 2
+    if (status === 'completed') return 3
+    return 0
+  }
+
+  const currentIndex = getStageIndex(order.status)
 
   return (
     <div className="container-main section-padding page-enter max-w-4xl">
@@ -113,23 +131,24 @@ export default async function CustomerOrderDetailPage({ params }: Props) {
 
             <div className="relative">
               {/* Stepper Grid */}
-              <div className="grid grid-cols-5 gap-2 sm:gap-4 relative z-10">
+              <div className="grid grid-cols-4 gap-2 sm:gap-4 relative z-10">
                 {stages.map((stage, idx) => {
-                  const isDone = idx <= currentIndex
-                  const isCurrent = idx === currentIndex
+                  const isCompleted = order.status === 'completed'
+                  const isDone = idx < currentIndex || isCompleted
+                  const isCurrent = idx === currentIndex && !isCompleted
 
                   return (
                     <div key={stage.key} className="flex flex-col items-center text-center">
                       <div
                         className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-colors mb-2 ${
-                          isCurrent
-                            ? 'bg-brand text-white ring-4 ring-saffron-100 shadow-brand'
-                            : isDone
+                          isDone
                             ? 'bg-emerald-600 text-white'
+                            : isCurrent
+                            ? 'bg-brand text-white ring-4 ring-saffron-100 shadow-brand'
                             : 'bg-cream-100 text-warm-400 border border-border'
                         }`}
                       >
-                        {isDone && !isCurrent ? (
+                        {isDone ? (
                           <CheckCircle2 size={18} />
                         ) : (
                           <span>{idx + 1}</span>
@@ -137,7 +156,7 @@ export default async function CustomerOrderDetailPage({ params }: Props) {
                       </div>
                       <span
                         className={`text-[11px] sm:text-xs font-bold block leading-tight ${
-                          isDone ? 'text-warm-900' : 'text-warm-400'
+                          isDone || isCurrent ? 'text-warm-900' : 'text-warm-400'
                         }`}
                       >
                         {stage.label}
@@ -152,11 +171,11 @@ export default async function CustomerOrderDetailPage({ params }: Props) {
 
               {/* Progress Line */}
               <div
-                className="absolute top-[18px] sm:top-[22px] left-[10%] right-[10%] h-[3px] bg-cream-200 -z-0"
+                className="absolute top-[18px] sm:top-[22px] left-[12%] right-[12%] h-[3px] bg-cream-200 -z-0"
                 aria-hidden="true"
               >
                 <div
-                  className="h-full bg-brand transition-all duration-500"
+                  className={`h-full transition-all duration-500 ${order.status === 'completed' ? 'bg-emerald-600' : 'bg-brand'}`}
                   style={{
                     width: `${Math.max(0, (currentIndex / (stages.length - 1)) * 100)}%`,
                   }}

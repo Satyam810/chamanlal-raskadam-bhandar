@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowLeft, User, ShieldCheck } from 'lucide-react'
@@ -5,6 +6,10 @@ import { getCustomerProfile } from '@/lib/supabase/customer-actions'
 import ProfileForm from './ProfileForm'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = {
+  title: 'My Profile',
+}
 
 export default async function CustomerProfilePage() {
   const { user, profile } = await getCustomerProfile()

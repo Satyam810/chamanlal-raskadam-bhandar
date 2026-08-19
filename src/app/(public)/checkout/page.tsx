@@ -45,6 +45,7 @@ export default function CheckoutPage() {
   const total = subtotal + deliveryFee
 
   useEffect(() => {
+    document.title = 'Checkout | Chamanlal Raskadam Bhandar'
     setMounted(true)
     async function loadSettings() {
       try {
@@ -74,9 +75,17 @@ export default function CheckoutPage() {
             .eq('id', user.id)
             .maybeSingle()
 
-          if (profile?.full_name) setValue('customer_name', profile.full_name)
-          if (profile?.phone) setValue('customer_phone', profile.phone)
-          if (profile?.address) setValue('delivery_address', profile.address)
+          const userName = profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || ''
+          const userPhone = user.user_metadata?.phone || profile?.phone || ''
+          const userAddress = user.user_metadata?.address || profile?.address || ''
+
+          if (userName) setValue('customer_name', userName)
+          if (userPhone) {
+            // Clean phone string (e.g. remove +91 prefix if already present for 10-digit input)
+            const cleanPhone = userPhone.replace(/^\+91/, '').replace(/^91(?=\d{10})/, '').trim()
+            setValue('customer_phone', cleanPhone)
+          }
+          if (userAddress) setValue('delivery_address', userAddress)
         }
       } catch (err) {
         console.error('Failed to load settings or profile:', err)
@@ -136,7 +145,34 @@ export default function CheckoutPage() {
       const result = await response.json()
 
       if (response.ok && result.data?.order_token) {
+        toast({
+          title: 'Order Placed Successfully!',
+          description: `Order #${result.data.order_number} confirmed. Redirecting...`,
+          type: 'success',
+        })
         clearCart()
+
+        // Auto-save phone/address to customer profile metadata for future orders
+        try {
+          const { createClient } = await import('@/lib/supabase/client')
+          const supabase = createClient()
+          const { data: { user } } = await supabase.auth.getUser()
+          if (user) {
+            const updates: Record<string, any> = {}
+            if (!user.user_metadata?.phone && data.customer_phone) {
+              updates.phone = data.customer_phone.trim()
+            }
+            if (!user.user_metadata?.address && data.delivery_address) {
+              updates.address = data.delivery_address.trim()
+            }
+            if (Object.keys(updates).length > 0) {
+              await supabase.auth.updateUser({ data: updates })
+            }
+          }
+        } catch {
+          // Non-blocking background sync
+        }
+
         router.push(`/order/${result.data.order_token}`)
       } else {
         throw new Error(result.error?.message || 'Failed to place order')
