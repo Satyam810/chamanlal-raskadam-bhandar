@@ -16,9 +16,17 @@ interface AdminHeaderProps {
   title: string
   mobileMenuOpen: boolean
   onToggleMobileMenu: () => void
+  isAudioUnlocked?: boolean
+  onToggleSound?: () => void
 }
 
-export default function AdminHeader({ title, mobileMenuOpen, onToggleMobileMenu }: AdminHeaderProps) {
+export default function AdminHeader({
+  title,
+  mobileMenuOpen,
+  onToggleMobileMenu,
+  isAudioUnlocked = false,
+  onToggleSound,
+}: AdminHeaderProps) {
   const router = useRouter()
   const supabase = createClient()
   const [shopStatus, setShopStatus] = useState<ShopStatus>('open')
@@ -55,7 +63,7 @@ export default function AdminHeader({ title, mobileMenuOpen, onToggleMobileMenu 
         display: 'flex',
         alignItems: 'center',
         paddingInline: '1.25rem',
-        gap: '1rem',
+        gap: '0.75rem',
         position: 'sticky',
         top: 0,
         zIndex: 30,
@@ -87,15 +95,36 @@ export default function AdminHeader({ title, mobileMenuOpen, onToggleMobileMenu 
         {title}
       </h1>
 
-      {/* Shop status badge */}
+      {/* Toolbar actions */}
       <div className="flex items-center gap-2" style={{ flexShrink: 0 }}>
+        {/* Sound Status & Test Control */}
+        {onToggleSound && (
+          <button
+            onClick={onToggleSound}
+            title={
+              isAudioUnlocked
+                ? 'Notification sound enabled (Click to test chime)'
+                : 'Click to enable order notification sound'
+            }
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
+              isAudioUnlocked
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100/80'
+                : 'bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100/80'
+            }`}
+          >
+            <span className="text-xs">{isAudioUnlocked ? '🔔' : '🔕'}</span>
+            <span className="hidden sm:inline">{isAudioUnlocked ? 'Sound' : 'Enable Sound'}</span>
+          </button>
+        )}
+
+        {/* Shop status badge */}
         <span
           style={{
             fontSize: '0.6875rem',
             color: 'var(--color-text-muted)',
             display: 'none',
           }}
-          className="sm:inline"
+          className="md:inline"
         >
           Shop:
         </span>
@@ -115,7 +144,7 @@ export default function AdminHeader({ title, mobileMenuOpen, onToggleMobileMenu 
         {/* Logout Button */}
         <button
           onClick={handleLogout}
-          className="ml-2 text-xs font-medium text-warm-500 hover:text-brand transition-colors flex items-center gap-1 bg-cream-50 px-2 py-1.5 rounded-md border border-border"
+          className="ml-1 text-xs font-medium text-warm-500 hover:text-brand transition-colors flex items-center gap-1 bg-cream-50 px-2 py-1.5 rounded-md border border-border"
         >
           Logout
         </button>

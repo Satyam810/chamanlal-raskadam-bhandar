@@ -18,7 +18,7 @@ import {
   ChevronRight,
   Store,
 } from 'lucide-react'
-import { formatPrice, formatDateTime, getOrderStatusLabel, getOrderStatusColor, playOrderNotificationSound, enableAudioOnUserInteraction } from '@/lib/utils'
+import { formatPrice, formatDateTime, getOrderStatusLabel, getOrderStatusColor } from '@/lib/utils'
 import { useToast, ToastViewport } from '@/components/admin/Toast'
 import type { ShopStatus, DashboardStats, Order, BusinessSettings, Product, OrderStatus } from '@/types'
 import {
@@ -49,9 +49,6 @@ export default function AdminDashboardPage() {
   }, [recentOrders])
 
   useEffect(() => {
-    // 1. Enable browser audio on user interaction
-    enableAudioOnUserInteraction()
-
     let isMounted = true
 
     async function loadData() {
@@ -64,7 +61,7 @@ export default function AdminDashboardPage() {
         ])
         if (!isMounted) return
 
-        // Populate seen order IDs so initial load/polling never triggers audio
+        // Populate seen order IDs so initial load/polling never triggers toast
         o.forEach((order) => seenOrderIdsRef.current.add(order.id))
 
         setStats(s)
@@ -110,10 +107,9 @@ export default function AdminDashboardPage() {
 
           if (payload.eventType === 'INSERT' && payload.new) {
             const newOrder = payload.new as Order
-            // Strict duplicate prevention: play sound and toast ONLY if not seen yet
+            // Strict duplicate prevention: show toast ONLY if not seen yet
             if (newOrder.id && !seenOrderIdsRef.current.has(newOrder.id)) {
               seenOrderIdsRef.current.add(newOrder.id)
-              playOrderNotificationSound()
               toast.info(
                 'New Order Received',
                 `Order #${newOrder.order_number || ''} from ${newOrder.customer_name || 'Customer'}`

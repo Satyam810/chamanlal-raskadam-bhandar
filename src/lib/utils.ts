@@ -241,79 +241,121 @@ export function getISTDateRange(
 
 let sharedAudioCtx: AudioContext | null = null
 
-function getAudioContext(): AudioContext | null {
+export function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
   const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext
   if (!AudioContextClass) return null
   if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
-    sharedAudioCtx = new AudioContextClass()
-  }
-  if (sharedAudioCtx.state === 'suspended') {
-    sharedAudioCtx.resume().catch(() => {})
+    try {
+      sharedAudioCtx = new AudioContextClass()
+    } catch {
+      return null
+    }
   }
   return sharedAudioCtx
 }
 
 /**
- * Initializes/resumes the AudioContext upon legitimate user interaction (click/touch/key)
- * to comply with modern browser autoplay policies.
+ * Returns current audio state: 'running', 'suspended', or 'uninitialized'
  */
-export function enableAudioOnUserInteraction() {
+export function getAudioState(): AudioContextState | 'uninitialized' | 'unsupported' {
+  if (typeof window === 'undefined') return 'unsupported'
+  const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext
+  if (!AudioContextClass) return 'unsupported'
+  if (!sharedAudioCtx) return 'uninitialized'
+  return sharedAudioCtx.state
+}
+
+/**
+ * Manually unlocks AudioContext and plays a short gentle test chime
+ */
+export async function unlockAudioAndPlayTestChime(): Promise<boolean> {
+  const ctx = getAudioContext()
+  if (!ctx) return false
+  try {
+    if (ctx.state === 'suspended') {
+      await ctx.resume()
+    }
+    playOrderNotificationSound()
+    return ctx.state === 'running'
+  } catch (err) {
+    console.debug('Audio unlock error:', err)
+    return false
+  }
+}
+
+/**
+ * Initializes and unlocks the AudioContext upon legitimate user interaction
+ * (click, pointerdown, touchstart, keydown) within the Admin application.
+ */
+export function enableAudioOnUserInteraction(onUnlocked?: () => void) {
   if (typeof window === 'undefined') return
   const unlock = () => {
     const ctx = getAudioContext()
     if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {})
+      ctx.resume().then(() => {
+        if (onUnlocked) onUnlocked()
+      }).catch(() => {})
+    } else if (ctx && ctx.state === 'running') {
+      if (onUnlocked) onUnlocked()
     }
-    window.removeEventListener('click', unlock)
-    window.removeEventListener('keydown', unlock)
-    window.removeEventListener('touchstart', unlock)
   }
-  window.addEventListener('click', unlock, { once: true })
-  window.addEventListener('keydown', unlock, { once: true })
-  window.addEventListener('touchstart', unlock, { once: true })
+  const events = ['pointerdown', 'click', 'keydown', 'touchstart']
+  events.forEach((evt) => {
+    window.addEventListener(evt, unlock, { once: false, passive: true })
+  })
 }
 
 /**
  * Plays a gentle, pleasant dual-tone bell chime on incoming orders using the Web Audio API.
- * Uses Sine wave D5 (587Hz) -> A5 (880Hz) with smooth exponential decay.
+ * Uses Sine wave D5 (587.33Hz) -> A5 (880Hz) with smooth exponential decay.
  */
 export function playOrderNotificationSound() {
   try {
     const ctx = getAudioContext()
     if (!ctx) return
 
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {})
+    const playChime = () => {
+      try {
+        const now = ctx.currentTime
+
+        // First bell tone (D5 ~ 587.33Hz)
+        const osc1 = ctx.createOscillator()
+        const gain1 = ctx.createGain()
+        osc1.type = 'sine'
+        osc1.frequency.setValueAtTime(587.33, now)
+        gain1.gain.setValueAtTime(0, now)
+        gain1.gain.linearRampToValueAtTime(0.25, now + 0.03)
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.5)
+        osc1.connect(gain1)
+        gain1.connect(ctx.destination)
+        osc1.start(now)
+        osc1.stop(now + 0.5)
+
+        // Second chime harmonic (A5 ~ 880Hz)
+        const osc2 = ctx.createOscillator()
+        const gain2 = ctx.createGain()
+        osc2.type = 'sine'
+        osc2.frequency.setValueAtTime(880, now + 0.08)
+        gain2.gain.setValueAtTime(0, now + 0.08)
+        gain2.gain.linearRampToValueAtTime(0.3, now + 0.12)
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.8)
+        osc2.connect(gain2)
+        gain2.connect(ctx.destination)
+        osc2.start(now + 0.08)
+        osc2.stop(now + 0.8)
+      } catch (err) {
+        console.debug('Chime playback error:', err)
+      }
     }
 
-    const now = ctx.currentTime
-
-    // First bell tone (D5 ~ 587.33Hz)
-    const osc1 = ctx.createOscillator()
-    const gain1 = ctx.createGain()
-    osc1.type = 'sine'
-    osc1.frequency.setValueAtTime(587.33, now)
-    gain1.gain.setValueAtTime(0, now)
-    gain1.gain.linearRampToValueAtTime(0.2, now + 0.03)
-    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.5)
-    osc1.connect(gain1)
-    gain1.connect(ctx.destination)
-    osc1.start(now)
-    osc1.stop(now + 0.5)
-
-    // Second chime harmonic (A5 ~ 880Hz)
-    const osc2 = ctx.createOscillator()
-    const gain2 = ctx.createGain()
-    osc2.type = 'sine'
-    osc2.frequency.setValueAtTime(880, now + 0.08)
-    gain2.gain.setValueAtTime(0, now + 0.08)
-    gain2.gain.linearRampToValueAtTime(0.25, now + 0.12)
-    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.8)
-    osc2.connect(gain2)
-    gain2.connect(ctx.destination)
-    osc2.start(now + 0.08)
-    osc2.stop(now + 0.8)
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(() => {
+        playChime()
+      }).catch(() => {})
+    } else {
+      playChime()
+    }
   } catch (err) {
     console.debug('Notification audio playback skipped:', err)
   }
