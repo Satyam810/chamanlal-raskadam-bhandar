@@ -41,7 +41,8 @@ function getPageTitle(pathname: string): string {
 
 export default function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [isAudioUnlocked, setIsAudioUnlocked] = useState(false)
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true)
+  const soundEnabledRef = useRef<boolean>(true)
   const pathname = usePathname()
   const title = getPageTitle(pathname)
   const seenOrderIdsRef = useRef<Set<string>>(new Set())
@@ -51,25 +52,43 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
     document.title = `${title} | Chamanlal Raskadam Bhandar`
   }, [title])
 
-  const handleToggleSound = useCallback(async () => {
-    const running = await unlockAudioAndPlayTestChime()
-    if (running) {
-      setIsAudioUnlocked(true)
+  // Load sound preference from localStorage on client mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('crb_admin_sound_enabled')
+      if (saved === 'false') {
+        setSoundEnabled(false)
+        soundEnabledRef.current = false
+      } else {
+        setSoundEnabled(true)
+        soundEnabledRef.current = true
+      }
     }
   }, [])
+
+  const handleToggleSound = useCallback(async () => {
+    const nextState = !soundEnabledRef.current
+    soundEnabledRef.current = nextState
+    setSoundEnabled(nextState)
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('crb_admin_sound_enabled', String(nextState))
+    }
+
+    if (nextState) {
+      // Unmuting: resume AudioContext and play confirmation chime
+      await unlockAudioAndPlayTestChime()
+    }
+  }, [])
+
+  // Auto-unlock AudioContext on first user interaction
+  useEffect(() => {
+    if (pathname === '/admin/login') return
+    enableAudioOnUserInteraction()
+  }, [pathname])
 
   // Single authoritative global Realtime new-order audible alert mounted ONCE for the layout
   useEffect(() => {
     if (pathname === '/admin/login') return
-
-    // Auto-unlock upon first user interaction
-    enableAudioOnUserInteraction(() => {
-      setIsAudioUnlocked(true)
-    })
-
-    if (getAudioState() === 'running') {
-      setIsAudioUnlocked(true)
-    }
 
     const supabase = createClient()
 
@@ -98,7 +117,9 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
           const newOrder = payload.new as { id?: string }
           if (newOrder?.id && !seenOrderIdsRef.current.has(newOrder.id)) {
             seenOrderIdsRef.current.add(newOrder.id)
-            playOrderNotificationSound()
+            if (soundEnabledRef.current) {
+              playOrderNotificationSound()
+            }
           }
         }
       )
@@ -131,7 +152,7 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
             title={title}
             mobileMenuOpen={mobileOpen}
             onToggleMobileMenu={() => setMobileOpen((v) => !v)}
-            isAudioUnlocked={isAudioUnlocked}
+            soundEnabled={soundEnabled}
             onToggleSound={handleToggleSound}
           />
           <main>{children}</main>

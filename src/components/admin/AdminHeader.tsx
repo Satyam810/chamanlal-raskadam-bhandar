@@ -16,7 +16,7 @@ interface AdminHeaderProps {
   title: string
   mobileMenuOpen: boolean
   onToggleMobileMenu: () => void
-  isAudioUnlocked?: boolean
+  soundEnabled?: boolean
   onToggleSound?: () => void
 }
 
@@ -24,7 +24,7 @@ export default function AdminHeader({
   title,
   mobileMenuOpen,
   onToggleMobileMenu,
-  isAudioUnlocked = false,
+  soundEnabled = true,
   onToggleSound,
 }: AdminHeaderProps) {
   const router = useRouter()
@@ -97,23 +97,24 @@ export default function AdminHeader({
 
       {/* Toolbar actions */}
       <div className="flex items-center gap-2" style={{ flexShrink: 0 }}>
-        {/* Sound Status & Test Control */}
+        {/* Sound ON/OFF Toggle Control */}
         {onToggleSound && (
           <button
+            type="button"
             onClick={onToggleSound}
             title={
-              isAudioUnlocked
-                ? 'Notification sound enabled (Click to test chime)'
-                : 'Click to enable order notification sound'
+              soundEnabled
+                ? 'Notification sound is ON (Click to Mute)'
+                : 'Notification sound is MUTED (Click to Enable)'
             }
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
-              isAudioUnlocked
+              soundEnabled
                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100/80'
                 : 'bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100/80'
             }`}
           >
-            <span className="text-xs">{isAudioUnlocked ? '🔔' : '🔕'}</span>
-            <span className="hidden sm:inline">{isAudioUnlocked ? 'Sound' : 'Enable Sound'}</span>
+            <span className="text-xs">{soundEnabled ? '🔔' : '🔕'}</span>
+            <span className="hidden sm:inline">{soundEnabled ? 'Sound ON' : 'Sound OFF'}</span>
           </button>
         )}
 
