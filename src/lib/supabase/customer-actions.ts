@@ -229,13 +229,14 @@ export async function getCustomerOrders(): Promise<Order[]> {
 
     const userEmail = user.email.toLowerCase().trim()
 
+    // Authoritative customer ownership check: customer_id = user.id (with fallback to verified customer_email for prior guest orders)
     const { data, error } = await adminDb
       .from('orders')
       .select(`
         *,
         items:order_items(*)
       `)
-      .ilike('customer_email', userEmail)
+      .or(`customer_id.eq.${user.id},customer_email.ilike.${userEmail}`)
       .order('created_at', { ascending: false })
 
     if (error || !data) {
@@ -286,7 +287,7 @@ export async function getCustomerOrders(): Promise<Order[]> {
 
 /**
  * Get a specific order by ID or order_token for the authenticated customer.
- * Verifies that the order belongs strictly to the requesting customer's verified email.
+ * Verifies that the order belongs strictly to the requesting customer's verified customer_id or email.
  */
 export async function getCustomerOrderById(idOrToken: string): Promise<Order | null> {
   try {
@@ -323,10 +324,12 @@ export async function getCustomerOrderById(idOrToken: string): Promise<Order | n
 
     if (error || !row) return null
 
-    // Strict verified email ownership security verification
-    const matchesEmail = row.customer_email?.toLowerCase().trim() === userEmail
+    // Authoritative ownership check: customer_id = user.id, falling back to verified email for legacy/guest orders
+    const isOwner =
+      row.customer_id === user.id ||
+      (row.customer_email && row.customer_email.toLowerCase().trim() === userEmail)
 
-    if (!matchesEmail) {
+    if (!isOwner) {
       return null // Unauthorized access to someone else's order
     }
 

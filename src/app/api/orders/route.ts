@@ -288,6 +288,7 @@ export async function POST(request: NextRequest) {
         .insert({
           order_token: orderToken,
           order_number: orderNumber,
+          customer_id: authUser?.id || null,
           status: 'new',
           customer_name: orderData.customer_name.trim(),
           customer_phone: orderData.customer_phone.trim(),
