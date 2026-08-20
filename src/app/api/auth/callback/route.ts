@@ -7,7 +7,8 @@ import type { EmailOtpType } from '@supabase/supabase-js'
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const token_hash = searchParams.get('token_hash')
-  const type = searchParams.get('type') as EmailOtpType | null
+  const rawType = searchParams.get('type')
+  const type: EmailOtpType = (rawType as EmailOtpType) || 'email'
   const code = searchParams.get('code')
   const rawNext = searchParams.get('next')
   const error = searchParams.get('error')
@@ -18,10 +19,10 @@ export async function GET(request: Request) {
     if (
       rawError.includes('otp_expired') ||
       rawError.includes('invalid or has expired') ||
-      rawError.includes('already been used')
+      rawError.includes('already been used') ||
+      rawError.includes('pkce')
     ) {
-      // The single-use link was pre-fetched/consumed by email scanner.
-      // Redirect to login with friendly message asking to sign in.
+      // The single-use link was pre-fetched/consumed by email scanner or PKCE verifier was in another browser.
       return NextResponse.redirect(
         `${origin}/login?message=${encodeURIComponent(
           'Your email has already been verified. Please sign in to continue.'
@@ -58,10 +59,10 @@ export async function GET(request: Request) {
 
   let authUser = null
 
-  if (token_hash && type) {
+  if (token_hash) {
     const { data, error: verifyError } = await supabase.auth.verifyOtp({
       token_hash,
-      type,
+      type: type || 'email',
     })
 
     if (!verifyError && data?.user) {
@@ -84,10 +85,19 @@ export async function GET(request: Request) {
       )
     }
   } else if (code) {
+    // OAuth / PKCE code exchange branch
     const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
     if (!exchangeError && data?.user) {
       authUser = data.user
     } else if (exchangeError) {
+      const errMsg = exchangeError.message.toLowerCase()
+      if (errMsg.includes('pkce') || errMsg.includes('verifier')) {
+        return NextResponse.redirect(
+          `${origin}/login?message=${encodeURIComponent(
+            'Your email has been verified. Please sign in with your password to continue.'
+          )}`
+        )
+      }
       return NextResponse.redirect(
         `${origin}/login?error=${encodeURIComponent(exchangeError.message)}`
       )
