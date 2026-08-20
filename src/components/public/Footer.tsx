@@ -221,6 +221,18 @@ export default function Footer({ businessSettings }: FooterProps) {
           </div>
         </div>
 
+        {/* ── SEO Regional Keyword Hub ── */}
+        <div className="mt-8 pt-6 border-t border-white/10 text-[11px] sm:text-xs text-cream-300/80 space-y-2">
+          <p className="leading-relaxed">
+            <strong className="text-cream-100 font-semibold">Popular Searches:</strong>{' '}
+            Chamanlal Raskadam Dalsingsarai &bull; Chamanlal Sah Raskadam Shop &bull; Famous Sweet Shop of Bihar &bull; Best Sweets in Samastipur &bull; Sweets Near Me Dalsingsarai &bull; Mithai Shop Near Me &bull; Chaman Lal Raskadam Bhandar &bull; Gulab Jamun in Dalsingsarai &bull; Motichoor Ladoo Bihar &bull; Fresh Raskadam Online Order &bull; Bihar Traditional Mithai.
+          </p>
+          <p className="leading-relaxed text-[10px] sm:text-[11px] text-warm-400">
+            <strong className="text-cream-200 font-medium">Serving Locations:</strong>{' '}
+            Dalsingsarai &bull; Samastipur &bull; Begusarai &bull; Darbhanga &bull; Muzaffarpur &bull; Patna &bull; Across Bihar.
+          </p>
+        </div>
+
         {/* Animated Luminous Divider */}
         <AnimatedDivider />
 

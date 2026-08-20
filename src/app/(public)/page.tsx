@@ -14,15 +14,40 @@ import {
 import { getDayName, getWhatsAppUrl } from '@/lib/utils'
 import type { BusinessHour } from '@/types'
 
+import JsonLd from '@/components/seo/JsonLd'
+
 export const metadata: Metadata = {
-  title: 'Chamanlal Raskadam Bhandar — 60+ Years of Heritage in Dalsingsarai',
+  title: 'Chamanlal Raskadam Bhandar — Famous Sweet Shop in Dalsingsarai, Bihar | Chamanlal Sah',
   description:
-    'Chamanlal Raskadam Bhandar — Legendary sweet shop in Dalsingsarai, Bihar with over 60 years of sweetmaking tradition. Famous for our fresh-daily Raskadam and traditional mithai.',
+    'Discover Bihar’s legendary 60+ year sweet shop: Chamanlal Raskadam Bhandar (Chamanlal Sah) on Dalsingsarai-Samastipur Road. Famous for fresh-daily authentic Raskadam, Gulab Jamun, Laddu & traditional mithai. Order online for pickup or delivery.',
+  keywords: [
+    'Chamanlal Raskadam',
+    'Chamanlal Sah Raskadam Shop',
+    'sweet shop in Dalsingsarai',
+    'famous sweet shop of Bihar',
+    'best sweets in Samastipur',
+    'sweets near me',
+    'hotel near me Dalsingsarai',
+    'Dalsingsarai sweet shop',
+    'famous Raskadam Bihar',
+  ],
+  alternates: {
+    canonical: 'https://chamanlal-raskadam-bhandar.vercel.app',
+  },
   openGraph: {
-    title: 'Chamanlal Raskadam Bhandar — The Taste of Dalsingsarai',
+    title: 'Chamanlal Raskadam Bhandar — The Taste of Dalsingsarai, Bihar',
     description:
       'Legendary sweet shop in Dalsingsarai, Bihar with over 60 years of heritage. Famous for our fresh-daily Raskadam.',
     type: 'website',
+    url: 'https://chamanlal-raskadam-bhandar.vercel.app',
+    images: [
+      {
+        url: 'https://chamanlal-raskadam-bhandar.vercel.app/images/sweets/raskadam.jpg',
+        width: 1200,
+        height: 630,
+        alt: 'Chamanlal Raskadam Bhandar — Fresh Raskadam in Dalsingsarai, Bihar',
+      },
+    ],
   },
 }
 
@@ -68,8 +93,56 @@ export default async function HomePage() {
       'Chamanlal Raskadam Bhandar Dalsingsarai Bihar'
     )}`
 
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'What is the most famous sweet of Chamanlal Raskadam Bhandar in Dalsingsarai?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Chamanlal Raskadam Bhandar is celebrated across Bihar for its signature Raskadam — a traditional sweet featuring a soft inner rasgulla encased in rich, caramelised khoya and rolled in roasted poppy seeds.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Where is Chamanlal Sah Raskadam Shop located in Bihar?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Chamanlal Raskadam Bhandar is located on Dalsingsarai-Samastipur Road, Dalsingsarai, Samastipur district, Bihar 848114, easily accessible from the Dalsingsarai Railway Station and Main Market.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Can I order sweets online from Chamanlal Raskadam Bhandar for pickup or delivery?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Yes, you can order fresh sweets online directly through our website for fast store pickup or local delivery across Dalsingsarai and surrounding areas in Samastipur.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'What are the opening hours of Chamanlal Raskadam Bhandar?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Chamanlal Raskadam Bhandar is open every day from Monday to Sunday, 8:00 AM to 9:00 PM.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'How long has Chamanlal Raskadam Bhandar been serving sweets in Bihar?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Founded by Chamanlal Sah in 1960, Chamanlal Raskadam Bhandar has over 60 years of heritage crafting traditional Bihari and Indian sweets.',
+        },
+      },
+    ],
+  }
+
   return (
     <div className="page-enter">
+      <JsonLd data={faqSchema} />
       {/* ── 1. Hero Section (Animated & Framed) ── */}
       <HomeHeroSection />
 

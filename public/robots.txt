@@ -1,11 +1,12 @@
 User-agent: *
 Allow: /
 
-# Block admin area
+# Block admin and private areas
 Disallow: /admin/
 Disallow: /admin
-
-# Block API routes
 Disallow: /api/
+Disallow: /account/
+Disallow: /_next/
 
-Sitemap: https://yourdomain.com/sitemap.xml
+Sitemap: https://chamanlal-raskadam-bhandar.vercel.app/sitemap.xml
+Host: https://chamanlal-raskadam-bhandar.vercel.app
