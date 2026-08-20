@@ -1,59 +1,43 @@
-﻿import type { MetadataRoute } from 'next'
-import { getProducts, getCategories } from '@/lib/supabase/queries'
+import type { MetadataRoute } from 'next'
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://chamanlal-raskadam-bhandar.vercel.app'
+/**
+ * Sitemap for public pages.
+ * In Phase 2, this will dynamically fetch product slugs from Supabase.
+ */
+export default function sitemap(): MetadataRoute.Sitemap {
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yoursite.com'
   const now = new Date()
 
-  // Fetch all available products and categories dynamically
-  const [products, categories] = await Promise.all([
-    getProducts({ availableOnly: true }),
-    getCategories(),
-  ])
-
-  // Core static landing pages
-  const staticRoutes: MetadataRoute.Sitemap = [
+  return [
     {
       url: baseUrl,
       lastModified: now,
-      changeFrequency: 'daily',
-      priority: 1.0,
+      changeFrequency: 'weekly',
+      priority: 1,
     },
     {
       url: `${baseUrl}/menu`,
       lastModified: now,
       changeFrequency: 'daily',
-      priority: 0.95,
+      priority: 0.9,
     },
     {
-      url: `${baseUrl}/about`,
+      url: `${baseUrl}/menu?category=raskadam`,
       lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.85,
+      changeFrequency: 'daily',
+      priority: 0.8,
     },
     {
-      url: `${baseUrl}/contact`,
+      url: `${baseUrl}/cart`,
       lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.85,
+      changeFrequency: 'monthly',
+      priority: 0.3,
+    },
+    {
+      url: `${baseUrl}/checkout`,
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.3,
     },
   ]
-
-  // Dynamic category routes
-  const categoryRoutes: MetadataRoute.Sitemap = categories.map((cat) => ({
-    url: `${baseUrl}/menu?category=${encodeURIComponent(cat.slug)}`,
-    lastModified: cat.updated_at ? new Date(cat.updated_at) : now,
-    changeFrequency: 'daily',
-    priority: cat.slug === 'raskadam' ? 0.9 : 0.8,
-  }))
-
-  // Dynamic product detail routes
-  const productRoutes: MetadataRoute.Sitemap = products.map((prod) => ({
-    url: `${baseUrl}/product/${encodeURIComponent(prod.slug)}`,
-    lastModified: prod.updated_at ? new Date(prod.updated_at) : now,
-    changeFrequency: 'daily',
-    priority: prod.slug.includes('raskadam') ? 0.9 : 0.8,
-  }))
-
-  return [...staticRoutes, ...categoryRoutes, ...productRoutes]
 }
