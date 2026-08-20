@@ -63,15 +63,24 @@ function QuantityStepper({
         type="button"
         onClick={onDecrement}
         aria-label={`Remove one ${productName} from cart`}
-        className="btn btn-ghost btn-icon"
-        style={{ borderRadius: 0, color: 'var(--color-brand)' }}
+        className="btn btn-ghost"
+        style={{
+          borderRadius: 0,
+          color: 'var(--color-brand)',
+          minWidth: '44px',
+          minHeight: '44px',
+          padding: 0,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
       >
-        <Minus size={14} aria-hidden="true" />
+        <Minus size={16} aria-hidden="true" />
       </button>
 
       <span
         style={{
-          minWidth: '2rem',
+          minWidth: '2.5rem',
           textAlign: 'center',
           fontWeight: 600,
           fontSize: '0.9375rem',
@@ -88,10 +97,19 @@ function QuantityStepper({
         type="button"
         onClick={onIncrement}
         aria-label={`Add another ${productName} to cart`}
-        className="btn btn-ghost btn-icon"
-        style={{ borderRadius: 0, color: 'var(--color-brand)' }}
+        className="btn btn-ghost"
+        style={{
+          borderRadius: 0,
+          color: 'var(--color-brand)',
+          minWidth: '44px',
+          minHeight: '44px',
+          padding: 0,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
       >
-        <Plus size={14} aria-hidden="true" />
+        <Plus size={16} aria-hidden="true" />
       </button>
     </div>
   )
@@ -142,10 +160,7 @@ export function ProductCard({ product, className }: ProductCardProps) {
     null
 
   const imageUrl = primaryImage?.url ?? null
-  const imageAlt =
-    primaryImage?.alt_text ?? `${product.name} [Placeholder Image]`
-
-  const showPlaceholderNotice = isPlaceholderImage(imageUrl)
+  const imageAlt = primaryImage?.alt_text ?? product.name
   const showFallback = !imageUrl || imageError
 
   // ----------------------------------------------------------
@@ -230,13 +245,6 @@ export function ProductCard({ product, className }: ProductCardProps) {
             style={{ transition: 'transform var(--transition-slow)' }}
             onError={() => setImageError(true)}
           />
-        )}
-
-        {/* Dev placeholder notice overlay */}
-        {showPlaceholderNotice && !showFallback && (
-          <div className="placeholder-notice" aria-hidden="true">
-            Placeholder Image
-          </div>
         )}
 
         {/* Top-left badge strip (Featured / Unavailable) */}

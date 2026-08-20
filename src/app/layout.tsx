@@ -29,6 +29,7 @@ export const viewport: Viewport = {
 }
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://chamanlal-raskadam-bhandar.vercel.app'),
   title: {
     default: 'Chamanlal Raskadam Bhandar',
     template: '%s | Chamanlal Raskadam Bhandar',

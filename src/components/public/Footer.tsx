@@ -57,10 +57,11 @@ function AnimatedDivider() {
 export default function Footer({ businessSettings }: FooterProps) {
   const currentYear = new Date().getFullYear()
   const address =
-    businessSettings?.address || 'Dalsingsarai-Samastipur Road, Dalsingsarai, Bihar'
-  const phone = businessSettings?.mobile || null
-  const whatsapp = businessSettings?.whatsapp || null
-  const mapsUrl = businessSettings?.google_maps_url || null
+    businessSettings?.address ||
+    'Dalsingsarai - Samastipur Rd, 32 No. Ghumti, Dalsingsarai, Bihar - 848114'
+  const phone = businessSettings?.mobile || '7947135880'
+  const whatsapp = businessSettings?.whatsapp || '7947135880'
+  const mapsUrl = businessSettings?.google_maps_url || 'https://share.google/7WP6dyHjFCh6PRlzj'
 
   return (
     <footer
@@ -176,7 +177,7 @@ export default function Footer({ businessSettings }: FooterProps) {
 
               <div className="flex items-center gap-2">
                 <Clock size={14} className="text-brand shrink-0" />
-                <span>Mon – Sun: 8:00 AM – 9:00 PM</span>
+                <span>Mon – Sun: 10:00 AM – 8:00 PM</span>
               </div>
 
               {phone && (

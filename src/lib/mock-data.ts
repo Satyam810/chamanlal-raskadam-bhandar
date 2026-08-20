@@ -24,13 +24,13 @@ export const mockBusinessSettings: BusinessSettings = {
   id: 'mock-settings-1',
   shop_name: 'Chamanlal Raskadam Bhandar',
   tagline: 'Freshly Made, Every Single Day',
-  mobile: null, // To be filled by admin
-  whatsapp: null, // To be filled by admin
-  email: null, // To be filled by admin
-  address: 'Dalsingsarai-Samastipur Road, Dalsingsarai, Bihar',
-  google_maps_url: 'https://www.google.com/maps/search/?api=1&query=Chamanlal+Raskadam+Bhandar,+Dalsingsarai,+Bihar',
-  instagram_url: null, // To be added by admin
-  facebook_url: null, // To be added by admin
+  mobile: '7947135880',
+  whatsapp: '7947135880',
+  email: null,
+  address: 'Dalsingsarai - Samastipur Rd, 32 No. Ghumti, Dalsingsarai, Bihar - 848114',
+  google_maps_url: 'https://share.google/7WP6dyHjFCh6PRlzj',
+  instagram_url: null,
+  facebook_url: null,
   shop_status: 'open',
   closure_message: null,
   delivery_enabled: false,
@@ -42,17 +42,17 @@ export const mockBusinessSettings: BusinessSettings = {
 }
 
 // ============================================================
-// Business Hours
+// Business Hours (Verified: 10:00 AM – 8:00 PM Every Day)
 // ============================================================
 
 export const mockBusinessHours: BusinessHour[] = [
-  { id: 'bh-0', day_of_week: 0, is_open: false, open_time: null, close_time: null },
-  { id: 'bh-1', day_of_week: 1, is_open: true, open_time: '08:00', close_time: '21:00' },
-  { id: 'bh-2', day_of_week: 2, is_open: true, open_time: '08:00', close_time: '21:00' },
-  { id: 'bh-3', day_of_week: 3, is_open: true, open_time: '08:00', close_time: '21:00' },
-  { id: 'bh-4', day_of_week: 4, is_open: true, open_time: '08:00', close_time: '21:00' },
-  { id: 'bh-5', day_of_week: 5, is_open: true, open_time: '08:00', close_time: '21:00' },
-  { id: 'bh-6', day_of_week: 6, is_open: true, open_time: '08:00', close_time: '21:00' },
+  { id: 'bh-0', day_of_week: 0, is_open: true, open_time: '10:00', close_time: '20:00' }, // Sunday: OPEN
+  { id: 'bh-1', day_of_week: 1, is_open: true, open_time: '10:00', close_time: '20:00' },
+  { id: 'bh-2', day_of_week: 2, is_open: true, open_time: '10:00', close_time: '20:00' },
+  { id: 'bh-3', day_of_week: 3, is_open: true, open_time: '10:00', close_time: '20:00' },
+  { id: 'bh-4', day_of_week: 4, is_open: true, open_time: '10:00', close_time: '20:00' },
+  { id: 'bh-5', day_of_week: 5, is_open: true, open_time: '10:00', close_time: '20:00' },
+  { id: 'bh-6', day_of_week: 6, is_open: true, open_time: '10:00', close_time: '20:00' },
 ]
 
 // ============================================================
@@ -156,7 +156,7 @@ export const mockProducts: Product[] = [
         id: 'img-1',
         product_id: 'prod-1',
         url: '/images/sweets/raskadam.jpg',
-        alt_text: 'Raskadam — Signature sweet of Chamanlal Raskadam Bhandar [Placeholder Image]',
+        alt_text: 'Raskadam — Signature sweet of Chamanlal Raskadam Bhandar',
         is_primary: true,
         sort_order: 0,
         created_at: new Date().toISOString(),
@@ -184,7 +184,7 @@ export const mockProducts: Product[] = [
         id: 'img-2',
         product_id: 'prod-2',
         url: '/images/sweets/ladoo.jpg',
-        alt_text: 'Besan Ladoo [Placeholder Image]',
+        alt_text: 'Besan Ladoo',
         is_primary: true,
         sort_order: 0,
         created_at: new Date().toISOString(),
@@ -212,7 +212,7 @@ export const mockProducts: Product[] = [
         id: 'img-3',
         product_id: 'prod-3',
         url: '/images/sweets/barfi.jpg',
-        alt_text: 'Kaju Barfi [Placeholder Image]',
+        alt_text: 'Kaju Barfi',
         is_primary: true,
         sort_order: 0,
         created_at: new Date().toISOString(),
@@ -240,7 +240,7 @@ export const mockProducts: Product[] = [
         id: 'img-4',
         product_id: 'prod-4',
         url: '/images/sweets/gulab-jamun.jpg',
-        alt_text: 'Gulab Jamun [Placeholder Image]',
+        alt_text: 'Gulab Jamun',
         is_primary: true,
         sort_order: 0,
         created_at: new Date().toISOString(),
@@ -268,7 +268,7 @@ export const mockProducts: Product[] = [
         id: 'img-5',
         product_id: 'prod-5',
         url: '/images/sweets/jalebi.jpg',
-        alt_text: 'Fresh Jalebi [Placeholder Image]',
+        alt_text: 'Fresh Jalebi',
         is_primary: true,
         sort_order: 0,
         created_at: new Date().toISOString(),
@@ -296,7 +296,7 @@ export const mockProducts: Product[] = [
         id: 'img-6',
         product_id: 'prod-6',
         url: '/images/sweets/khoya-barfi.jpg',
-        alt_text: 'Khoya Barfi [Placeholder Image]',
+        alt_text: 'Khoya Barfi',
         is_primary: true,
         sort_order: 0,
         created_at: new Date().toISOString(),

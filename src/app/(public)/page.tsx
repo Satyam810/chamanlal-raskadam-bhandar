@@ -13,29 +13,45 @@ import {
 } from '@/lib/supabase/queries'
 import { getDayName, getWhatsAppUrl } from '@/lib/utils'
 import type { BusinessHour } from '@/types'
+import {
+  JsonLd,
+  generateLocalBusinessSchema,
+  generateWebSiteSchema,
+  generateOrganizationSchema,
+} from '@/components/seo/JsonLd'
 
 export const metadata: Metadata = {
-  title: 'Chamanlal Raskadam Bhandar — 60+ Years of Heritage in Dalsingsarai',
+  title: 'Chamanlal Raskadam Bhandar | Famous Traditional Sweets in Dalsingsarai, Bihar',
   description:
-    'Chamanlal Raskadam Bhandar — Legendary sweet shop in Dalsingsarai, Bihar with over 60 years of sweetmaking tradition. Famous for our fresh-daily Raskadam and traditional mithai.',
+    'Authentic traditional Indian sweets crafted fresh daily since 1960. Famous for our signature Raskadam, pure ghee ladoos, and festive mithai in Dalsingsarai, Samastipur.',
+  alternates: {
+    canonical: 'https://chamanlal-raskadam-bhandar.vercel.app',
+  },
   openGraph: {
-    title: 'Chamanlal Raskadam Bhandar — The Taste of Dalsingsarai',
+    title: 'Chamanlal Raskadam Bhandar — Famous Sweets of Dalsingsarai',
     description:
-      'Legendary sweet shop in Dalsingsarai, Bihar with over 60 years of heritage. Famous for our fresh-daily Raskadam.',
+      'Legendary sweet shop in Dalsingsarai, Bihar with over 60 years of heritage. Handcrafted daily fresh Raskadam and traditional sweets.',
+    url: 'https://chamanlal-raskadam-bhandar.vercel.app',
     type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Chamanlal Raskadam Bhandar | Sweets Shop Dalsingsarai',
+    description:
+      'Fresh handcrafted Raskadam & traditional mithai since 1960 in Dalsingsarai, Bihar.',
   },
 }
 
 // Derive hours display from businessHours
 function getHoursDisplay(hours: BusinessHour[]): string {
   const openDays = hours.filter((h) => h.is_open)
-  if (openDays.length === 0) return 'Mon–Sun: 8:00 AM – 9:00 PM'
+  if (openDays.length === 0) return 'Mon–Sun: 10:00 AM – 8:00 PM'
 
   const first = openDays[0]!
   const last = openDays[openDays.length - 1]!
 
-  const openTime = first.open_time ? formatHour(first.open_time) : '8:00 AM'
-  const closeTime = last.close_time ? formatHour(last.close_time) : '9:00 PM'
+  const openTime = first.open_time ? formatHour(first.open_time) : '10:00 AM'
+  const closeTime = last.close_time ? formatHour(last.close_time) : '8:00 PM'
 
   const firstDayAbbr = getDayName(first.day_of_week).slice(0, 3)
   const lastDayAbbr = getDayName(last.day_of_week).slice(0, 3)
@@ -59,17 +75,24 @@ export default async function HomePage() {
 
   const hoursDisplay = getHoursDisplay(businessHours)
   const address =
-    businessSettings.address ?? 'Dalsingsarai-Samastipur Road, Dalsingsarai, Bihar'
-  const phone = businessSettings.mobile || null
-  const whatsapp = businessSettings.whatsapp || null
+    businessSettings.address ?? 'Dalsingsarai - Samastipur Rd, 32 No. Ghumti, Dalsingsarai, Bihar - 848114'
+  const phone = businessSettings.mobile || '7947135880'
+  const whatsapp = businessSettings.whatsapp || '7947135880'
   const mapsUrl =
     businessSettings.google_maps_url ||
-    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      'Chamanlal Raskadam Bhandar Dalsingsarai Bihar'
-    )}`
+    'https://share.google/7WP6dyHjFCh6PRlzj'
+
+  const localBusinessSchema = generateLocalBusinessSchema(businessSettings, businessHours)
+  const webSiteSchema = generateWebSiteSchema()
+  const organizationSchema = generateOrganizationSchema(businessSettings)
 
   return (
     <div className="page-enter">
+      {/* Schema.org Structured Data */}
+      <JsonLd data={localBusinessSchema} />
+      <JsonLd data={webSiteSchema} />
+      <JsonLd data={organizationSchema} />
+
       {/* ── 1. Hero Section (Animated & Framed) ── */}
       <HomeHeroSection />
 

@@ -42,14 +42,14 @@ export default function ContactClient({ businessSettings, businessHours }: Conta
   const [formSubmitted, setFormSubmitted] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const address = businessSettings.address || 'Dalsingsarai-Samastipur Road, Dalsingsarai, Bihar'
+  const address =
+    businessSettings.address ||
+    'Dalsingsarai - Samastipur Rd, 32 No. Ghumti, Dalsingsarai, Bihar - 848114'
   const mapsUrl =
     businessSettings.google_maps_url ||
-    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      'Chamanlal Raskadam Bhandar Dalsingsarai Bihar'
-    )}`
-  const phone = businessSettings.mobile || null
-  const whatsapp = businessSettings.whatsapp || null
+    'https://share.google/7WP6dyHjFCh6PRlzj'
+  const phone = businessSettings.mobile || '7947135880'
+  const whatsapp = businessSettings.whatsapp || '7947135880'
   const shopStatus = businessSettings.shop_status || 'open'
 
   // Determine if open today
@@ -63,7 +63,7 @@ export default function ContactClient({ businessSettings, businessHours }: Conta
     e.preventDefault()
     setIsSubmitting(true)
 
-    const targetPhone = whatsapp || phone || '919876543210'
+    const targetPhone = whatsapp || phone || '7947135880'
     const message = `*Bulk & Special Celebration Inquiry — Chamanlal Raskadam Bhandar*\n\n` +
       `*Customer Name:* ${inquiryName.trim()}\n` +
       `*Phone Number:* ${inquiryPhone.trim()}\n` +

@@ -1,19 +1,19 @@
 import type { MetadataRoute } from 'next'
+import { getProducts } from '@/lib/supabase/queries'
 
-/**
- * Sitemap for public pages.
- * In Phase 2, this will dynamically fetch product slugs from Supabase.
- */
-export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yoursite.com'
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://chamanlal-raskadam-bhandar.vercel.app'
   const now = new Date()
 
-  return [
+  const products = await getProducts({ availableOnly: true })
+
+  // Canonical public landing routes
+  const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: baseUrl,
       lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 1,
+      changeFrequency: 'daily',
+      priority: 1.0,
     },
     {
       url: `${baseUrl}/menu`,
@@ -22,22 +22,26 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.9,
     },
     {
-      url: `${baseUrl}/menu?category=raskadam`,
+      url: `${baseUrl}/about`,
       lastModified: now,
-      changeFrequency: 'daily',
+      changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/cart`,
+      url: `${baseUrl}/contact`,
       lastModified: now,
-      changeFrequency: 'monthly',
-      priority: 0.3,
-    },
-    {
-      url: `${baseUrl}/checkout`,
-      lastModified: now,
-      changeFrequency: 'monthly',
-      priority: 0.3,
+      changeFrequency: 'weekly',
+      priority: 0.8,
     },
   ]
+
+  // Canonical product detail routes
+  const productRoutes: MetadataRoute.Sitemap = products.map((prod) => ({
+    url: `${baseUrl}/product/${encodeURIComponent(prod.slug)}`,
+    lastModified: prod.updated_at ? new Date(prod.updated_at) : now,
+    changeFrequency: 'daily',
+    priority: 0.8,
+  }))
+
+  return [...staticRoutes, ...productRoutes]
 }

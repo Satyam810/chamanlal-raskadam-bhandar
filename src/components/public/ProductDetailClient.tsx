@@ -21,7 +21,6 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
 
   const category = product.category
   const primaryImage = product.primary_image || product.images?.[0]
-  const isPlaceholder = primaryImage?.url.includes('/images/sweets/')
 
   const handleAddToCart = () => {
     addItem({
@@ -68,9 +67,6 @@ export default function ProductDetailClient({ product }: ProductDetailClientProp
               <div className="w-full h-full flex items-center justify-center text-warm-400">
                 No image available
               </div>
-            )}
-            {isPlaceholder && (
-              <div className="placeholder-notice">PLACEHOLDER IMAGE</div>
             )}
           </div>
 
