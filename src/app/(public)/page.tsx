@@ -6,6 +6,7 @@ import ProductCard from '@/components/ui/ProductCard'
 import HomeHeroSection from './HomeHeroSection'
 import HomeSpotlightSection from './HomeSpotlightSection'
 import HomeStorySection from './HomeStorySection'
+import HomeCtaSection from './HomeCtaSection'
 import {
   getBusinessSettings,
   getFeaturedProducts,
@@ -226,10 +227,10 @@ export default async function HomePage() {
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#25D366] hover:underline pt-0.5"
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-300 hover:text-amber-100 hover:underline pt-0.5"
                   >
-                    <MessageCircle size={12} />
-                    <span>Chat on WhatsApp →</span>
+                    <MessageCircle size={13} className="text-amber-400" />
+                    <span>Inquire on WhatsApp →</span>
                   </a>
                 )}
               </div>
@@ -238,50 +239,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ── 6. Order CTA Banner ── */}
-      <section className="bg-gradient-to-r from-brand via-amber-600 to-brand text-white py-9 sm:py-12 relative overflow-hidden">
-        {/* Ambient background rings */}
-        <div
-          className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-white/10 blur-2xl pointer-events-none"
-          aria-hidden="true"
-        />
-        <div
-          className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-black/10 blur-2xl pointer-events-none"
-          aria-hidden="true"
-        />
-
-        <div className="container-narrow text-center relative z-10 space-y-3">
-          <div className="flex justify-center gap-1 text-amber-200">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <Star key={i} size={15} fill="currentColor" />
-            ))}
-          </div>
-
-          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight">
-            Ready to Taste the Tradition?
-          </h2>
-
-          <p className="text-cream-100 text-xs sm:text-sm md:text-base leading-relaxed max-w-lg mx-auto">
-            Browse our full menu, choose your favourite sweets, and order for quick store pickup or delivery across Dalsingsarai.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <Link
-              href="/menu"
-              className="btn btn-md bg-white text-brand hover:bg-cream-100 font-bold rounded-xl shadow-md text-xs sm:text-sm inline-flex items-center gap-1.5 h-10 px-5"
-            >
-              <span>Order Online Now</span>
-              <ChevronRight size={15} />
-            </Link>
-            <Link
-              href="/about"
-              className="btn btn-md bg-white/15 hover:bg-white/25 text-white border border-white/40 font-semibold rounded-xl text-xs sm:text-sm h-10 px-5"
-            >
-              Learn Our 60-Year Story
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* ── 6. Order CTA Banner (Animated & Rich) ── */}
+      <HomeCtaSection />
     </div>
   )
 }
